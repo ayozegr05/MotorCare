@@ -22,6 +22,11 @@ choice is left open; remove it once resolved.
 
 ## Deferred work
 
+- **Vehicle photo picker**: `photo_uri` exists in the schema (nullable) but
+  Phase 1 ships no picker — it needs `expo-image-picker`, runtime permissions
+  and asset handling. Scoped for a later phase.
+- **Permanent vehicle deletion**: intentionally not implemented — archive
+  only. A destructive purge, if ever wanted, needs its own design.
 - Custom MotorCare app icon / splash / brand assets (currently the Expo
   template defaults).
 - `expo-notifications` config plugin options (Android channel, icon, color) —

@@ -4,7 +4,7 @@ Each phase is a shippable increment. Phases are sequential; scope inside a
 phase may be refined when it starts. See [DECISIONS.md](DECISIONS.md) for
 choices already made and [follow-ups.md](follow-ups.md) for open questions.
 
-## Phase 0 — Product definition and technical foundation ✅ (in progress)
+## Phase 0 — Product definition and technical foundation ✅
 
 - Expo + React Native + TypeScript (strict) scaffold with Expo Router.
 - Local-first architecture: expo-sqlite with a versioned migration runner.
@@ -13,13 +13,16 @@ choices already made and [follow-ups.md](follow-ups.md) for open questions.
 - Tooling: ESLint, Prettier, Jest, GitHub Actions CI.
 - Product documentation set (this file, PRODUCT, ARCHITECTURE, DECISIONS).
 
-## Phase 1 — Vehicle garage
+## Phase 1 — Vehicle garage ✅ (in review)
 
-- Vehicle CRUD: multiple vehicles, car and motorcycle types.
-- Vehicle attributes: make, model, year, engine/fuel, current odometer,
-  photo (optional), notes.
-- Odometer update flow (required supporting input for later phases).
-- First SQLite schema migration(s) for vehicles.
+- Vehicle create/read/update/archive for cars and motorcycles.
+- Vehicle attributes: type, make, model, year, engine, fuel type, current
+  odometer, preferred distance unit, notes, nullable `photo_uri`.
+- Soft delete via `archived_at` — historical data is preserved.
+- Persisted active-vehicle selection (AsyncStorage), self-healing when the
+  active vehicle is archived or removed.
+- Odometer update flow; canonical kilometre storage with mi↔km conversion.
+- Deferred: photo picker (field exists, nullable — see follow-ups.md).
 
 ## Phase 2 — Oil monitoring
 

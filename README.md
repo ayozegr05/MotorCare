@@ -10,10 +10,14 @@ SQLite. No account, no backend, no cloud — your garage is yours.
 
 ## Status
 
-**Phase 0 — product definition and technical foundation.** The app currently
-ships the project scaffold, a bilingual (EN/ES) foundation, and the database
-migration infrastructure. Vehicle management arrives in Phase 1. See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+**Phase 1 — vehicle garage.** The app currently supports:
+
+- Create, view, edit and archive multiple vehicles (cars and motorcycles).
+- Select a persisted active vehicle.
+- Update the current odometer (km or mi, stored canonically in km).
+- English and Spanish UI with persisted language preference.
+
+Up next: Phase 2 — oil monitoring. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Stack
 
@@ -53,13 +57,15 @@ notifications are exercised seriously.
 
 ```
 src/
-  app/          Expo Router screens (routes only)
-  components/   Reusable UI components
-  constants/    Theme tokens (colors, spacing, fonts)
-  db/           SQLite access + migration runner
-  hooks/        Shared hooks (theme, color scheme)
-  i18n/         i18n init, language storage, en/es resources
-  lib/          Pure helpers (locale-aware formatting)
+  app/            Expo Router screens (routes only)
+  components/     Reusable UI components
+  constants/      Theme tokens (colors, spacing, fonts)
+  db/             SQLite access + migration runner
+  features/       Domain modules (vehicles, …): types, validation,
+                  repository, hooks — kept out of route files
+  hooks/          Shared hooks (theme, color scheme)
+  i18n/           i18n init, language storage, en/es resources
+  lib/            Pure helpers (locale-aware formatting)
 docs/           Product, roadmap, architecture, decisions
 ```
 
