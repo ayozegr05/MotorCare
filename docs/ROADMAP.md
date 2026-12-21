@@ -13,7 +13,7 @@ choices already made and [follow-ups.md](follow-ups.md) for open questions.
 - Tooling: ESLint, Prettier, Jest, GitHub Actions CI.
 - Product documentation set (this file, PRODUCT, ARCHITECTURE, DECISIONS).
 
-## Phase 1 — Vehicle garage ✅ (in review)
+## Phase 1 — Vehicle garage ✅
 
 - Vehicle create/read/update/archive for cars and motorcycles.
 - Vehicle attributes: type, make, model, year, engine, fuel type, current
@@ -23,6 +23,47 @@ choices already made and [follow-ups.md](follow-ups.md) for open questions.
   active vehicle is archived or removed.
 - Odometer update flow; canonical kilometre storage with mi↔km conversion.
 - Deferred: photo picker (field exists, nullable — see follow-ups.md).
+
+## Phase 1.5 — Visual design system
+
+- Official visual contract in [DESIGN.md](DESIGN.md): palette, typography,
+  component patterns and approved layouts for garage, detail and forms.
+- Follow-up implementation PRs restyle the existing Phase 1 UI against that
+  spec — tokens/components, not new features.
+
+### Planned PRs
+
+#### PR 3 — Visual design specification
+
+- Documentation only.
+- Create the visual contract in DESIGN.md.
+- No production code.
+
+#### PR 4 — Shared visual tokens and primitives
+
+- Implement colors, typography, spacing, radii, elevation and shared
+  primitives.
+- No feature behavior or navigation changes.
+
+#### PR 5 — Garage visual implementation
+
+- Restyle the garage, vehicle cards, active badge, empty, loading and error
+  states.
+- Preserve the sibling pressable behavior.
+
+#### PR 6 — Vehicle detail and forms
+
+- Restyle detail, create and edit screens, form fields, validation, save
+  feedback and archive dialog.
+- Preserve existing vehicle and odometer behavior.
+
+#### PR 7 — Navigation, feedback and accessibility polish
+
+- Finalize navigation presentation, loading/error/success feedback,
+  accessibility and bilingual layout validation.
+
+Each PR must be independently testable and reviewed by Codex before
+owner-controlled merge.
 
 ## Phase 2 — Oil monitoring
 

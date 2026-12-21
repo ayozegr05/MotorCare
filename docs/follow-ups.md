@@ -36,10 +36,14 @@ choice is left open; remove it once resolved.
 - Refresh the active language when the app returns from background on Android
   after the device language changed while suspended (deferred from the Phase 0
   audit corrections).
-- Component-level tests (Testing Library) once there is real UI logic.
-  Manual check meanwhile: in the garage, tapping "Set active" on a vehicle
-  card must only set it active (sibling pressables, no navigation into the
-  detail screen); tapping the card body navigates to the detail.
+- Component-level tests (Testing Library) once there is real UI logic. The
+  sibling-pressables check on the vehicle card was verified manually on a
+  physical Android device during Phase 1 acceptance (tapping "Set active"
+  only activates; the card body opens the detail).
+- **Stale odometer validation error** (cosmetic, found in Phase 1 physical
+  acceptance): on the detail screen the validation message stays visible
+  while the user types a valid value; it only clears on a successful submit.
+  Candidate fix: clear the error on input change.
 - `.expo/` typed routes output is generated on `expo start` — not committed.
 - Web target was removed in Phase 0 (see DECISIONS.md); a future web version
   would re-add `react-native-web`, `react-dom` and the `web` config.
