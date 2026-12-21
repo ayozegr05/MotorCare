@@ -28,6 +28,9 @@ choice is left open; remove it once resolved.
   set up with Phase 3 reminders.
 - Development build (`eas build --profile development`) once sqlite and
   notifications are exercised — requires owner approval per project rules.
+- Refresh the active language when the app returns from background on Android
+  after the device language changed while suspended (deferred from the Phase 0
+  audit corrections).
 - Component-level tests (Testing Library) once there is real UI logic.
 - `.expo/` typed routes output is generated on `expo start` — not committed.
 - Web target was removed in Phase 0 (see DECISIONS.md); a future web version
