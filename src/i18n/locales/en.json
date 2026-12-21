@@ -41,6 +41,10 @@
     "archiveMessage": "The vehicle will be hidden from the garage. Its stored data and future history will be preserved.",
     "archiveConfirm": "Archive",
     "notFound": "Vehicle not found",
+    "saveError": "The vehicle could not be saved. Please try again.",
+    "odometerError": "The odometer could not be updated. Please try again.",
+    "archiveError": "The vehicle could not be archived. Please try again.",
+    "setActiveError": "The active vehicle could not be saved. Please try again.",
     "fuels": {
       "petrol": "Petrol",
       "diesel": "Diesel",

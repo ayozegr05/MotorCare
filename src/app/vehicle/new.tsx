@@ -1,5 +1,5 @@
 import { Stack, router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -22,9 +22,17 @@ export default function NewVehicleScreen() {
           onSubmit={async (data) => {
             const db = getDatabase();
             const created = createVehicle(db, data);
-            // First vehicle becomes active automatically when none is set.
-            if ((await resolveActiveVehicleId(db)) === null) {
-              await saveActiveVehicleId(created.id);
+            // First vehicle becomes active automatically when none is set. A
+            // failed preference write must not block creation nor pretend the
+            // vehicle was marked active — the garage shows it without the
+            // badge so it can be set explicitly.
+            try {
+              if ((await resolveActiveVehicleId(db)) === null) {
+                await saveActiveVehicleId(created.id);
+              }
+            } catch (error) {
+              console.error('Active vehicle preference could not be saved', error);
+              Alert.alert(t('states.errorTitle'), t('vehicles.setActiveError'));
             }
             router.back();
           }}

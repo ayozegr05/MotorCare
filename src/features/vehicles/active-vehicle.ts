@@ -5,6 +5,7 @@
  * AsyncStorage (like the language preference). Integrity rule: the stored id
  * must always resolve to an existing, non-archived vehicle — enforced by
  * `resolveActiveVehicleId`, which self-heals by clearing a dangling value.
+ * Reads stay error-tolerant; writes propagate failures to the caller.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -30,12 +31,13 @@ export async function loadActiveVehicleId(): Promise<number | null> {
   }
 }
 
+/**
+ * Persists the active vehicle id. Failures propagate so callers can surface a
+ * translated error and keep the UI honest — a selection that could not be
+ * saved must never be presented as confirmed.
+ */
 export async function saveActiveVehicleId(id: number): Promise<void> {
-  try {
-    await AsyncStorage.setItem(ACTIVE_VEHICLE_KEY, String(id));
-  } catch {
-    // Best-effort preference persistence.
-  }
+  await AsyncStorage.setItem(ACTIVE_VEHICLE_KEY, String(id));
 }
 
 export async function clearActiveVehicleId(): Promise<void> {

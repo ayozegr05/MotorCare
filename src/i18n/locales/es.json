@@ -41,6 +41,10 @@
     "archiveMessage": "El vehículo se ocultará del garaje. Sus datos guardados y su historial futuro se conservarán.",
     "archiveConfirm": "Archivar",
     "notFound": "Vehículo no encontrado",
+    "saveError": "No se pudo guardar el vehículo. Inténtalo de nuevo.",
+    "odometerError": "No se pudo actualizar el odómetro. Inténtalo de nuevo.",
+    "archiveError": "No se pudo archivar el vehículo. Inténtalo de nuevo.",
+    "setActiveError": "No se pudo guardar el vehículo activo. Inténtalo de nuevo.",
     "fuels": {
       "petrol": "Gasolina",
       "diesel": "Diésel",

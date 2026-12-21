@@ -18,7 +18,7 @@ import {
 } from '@/features/vehicles/types';
 import { convertOdometerText } from '@/features/vehicles/units';
 import {
-  validateVehicleInput,
+  submitVehicleForm,
   type VehicleField,
   type VehicleFormValues,
 } from '@/features/vehicles/validation';
@@ -26,6 +26,12 @@ import {
 export interface VehicleFormProps {
   /** Pre-filled values for the edit flow; strings as the user sees them. */
   initial?: Partial<VehicleFormValues>;
+  /**
+   * Canonical odometer already stored for the vehicle being edited. When the
+   * user never edits the odometer text, this exact value is kept instead of
+   * re-parsing the (rounded) display text.
+   */
+  canonicalOdometerKm?: number;
   submitLabel: string;
   onSubmit: (vehicle: NewVehicle) => void | Promise<void>;
 }
@@ -43,32 +49,49 @@ const DEFAULTS: VehicleFormValues = {
   notes: null,
 };
 
-export function VehicleForm({ initial, submitLabel, onSubmit }: VehicleFormProps) {
+export function VehicleForm({
+  initial,
+  canonicalOdometerKm,
+  submitLabel,
+  onSubmit,
+}: VehicleFormProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [values, setValues] = useState<VehicleFormValues>({ ...DEFAULTS, ...initial });
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [odometerEdited, setOdometerEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const set = <K extends keyof VehicleFormValues>(key: K, value: VehicleFormValues[K]) =>
+  const set = <K extends keyof VehicleFormValues>(key: K, value: VehicleFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
+    setSubmitError(null);
+  };
 
   const errorFor = (field: VehicleField) => errors[field] ?? null;
 
   const submit = async () => {
-    const result = validateVehicleInput(values);
-    if (!result.success) {
-      setErrors(
-        Object.fromEntries(
-          Object.entries(result.errors).map(([field, code]) => [field, t(`validation.${code}`)]),
-        ),
-      );
-      return;
-    }
-    setErrors({});
     setSubmitting(true);
+    setSubmitError(null);
     try {
-      await onSubmit(result.data);
+      const result = await submitVehicleForm(values, onSubmit, {
+        edited: odometerEdited,
+        originalOdometerKm: canonicalOdometerKm ?? null,
+      });
+      if (result.ok) {
+        setErrors({});
+      } else if ('fieldErrors' in result && result.fieldErrors) {
+        setErrors(
+          Object.fromEntries(
+            Object.entries(result.fieldErrors).map(([field, code]) => [
+              field,
+              t(`validation.${code}`),
+            ]),
+          ),
+        );
+      } else {
+        setSubmitError(t('vehicles.saveError'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -122,7 +145,7 @@ export function VehicleForm({ initial, submitLabel, onSubmit }: VehicleFormProps
           label: t(v === 'km' ? 'units.kilometres' : 'units.miles'),
         }))}
         selected={values.preferredDistanceUnit as DistanceUnit}
-        onSelect={(v) =>
+        onSelect={(v) => {
           setValues((prev) => ({
             ...prev,
             preferredDistanceUnit: v,
@@ -131,14 +154,18 @@ export function VehicleForm({ initial, submitLabel, onSubmit }: VehicleFormProps
               prev.preferredDistanceUnit as DistanceUnit,
               v,
             ),
-          }))
-        }
+          }));
+          setSubmitError(null);
+        }}
         error={errorFor('preferredDistanceUnit')}
       />
       <FormField
         label={t('vehicles.currentOdometer')}
         value={values.odometer}
-        onChangeText={(v) => set('odometer', v)}
+        onChangeText={(v) => {
+          set('odometer', v);
+          setOdometerEdited(true);
+        }}
         keyboardType="decimal-pad"
         error={errorFor('odometer')}
       />
@@ -149,6 +176,11 @@ export function VehicleForm({ initial, submitLabel, onSubmit }: VehicleFormProps
         multiline
       />
 
+      {submitError ? (
+        <ThemedText type="small" style={styles.submitError}>
+          {submitError}
+        </ThemedText>
+      ) : null}
       <Pressable
         onPress={submit}
         disabled={submitting}
@@ -170,5 +202,9 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     alignItems: 'center',
     paddingVertical: Spacing.three,
+  },
+  submitError: {
+    color: '#D92D20',
+    textAlign: 'center',
   },
 });

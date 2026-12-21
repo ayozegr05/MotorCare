@@ -57,6 +57,7 @@ export default function EditVehicleScreen() {
         ) : (
           <VehicleForm
             initial={initial}
+            canonicalOdometerKm={vehicle.odometerKm}
             submitLabel={t('common.save')}
             onSubmit={async (data) => {
               updateVehicle(getDatabase(), vehicle.id, data);

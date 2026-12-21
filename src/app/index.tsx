@@ -14,7 +14,8 @@ import { useTheme } from '@/hooks/use-theme';
 export default function GarageScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { vehicles, activeVehicleId, loading, error, refresh, setActive } = useGarage();
+  const { vehicles, activeVehicleId, loading, error, actionError, refresh, setActive } =
+    useGarage();
 
   const addButton = (
     <Link href="/vehicle/new" asChild>
@@ -54,6 +55,11 @@ export default function GarageScreen() {
           </ThemedView>
         ) : (
           <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+            {actionError ? (
+              <ThemedText type="small" style={styles.actionError}>
+                {t('vehicles.setActiveError')}
+              </ThemedText>
+            ) : null}
             {vehicles.length === 0 ? (
               <ThemedView style={styles.empty}>
                 <ThemedText type="subtitle" style={styles.centeredText}>
@@ -124,5 +130,9 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     alignItems: 'center',
     paddingVertical: Spacing.three,
+  },
+  actionError: {
+    color: '#D92D20',
+    textAlign: 'center',
   },
 });

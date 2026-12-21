@@ -155,3 +155,38 @@ describe('archiveVehicle', () => {
     expect(calls[0].params).toEqual(['2026-02-02T00:00:00.000Z', '2026-02-02T00:00:00.000Z', 7]);
   });
 });
+
+describe('persistence failures', () => {
+  // A db whose writes always fail — repository errors must propagate so the
+  // screens can surface a translated, retryable message.
+  function failingDb(): { db: VehicleDatabase } {
+    const db: VehicleDatabase = {
+      runSync() {
+        throw new Error('sqlite locked');
+      },
+      getAllSync: () => [],
+      getFirstSync: () => null,
+    };
+    return { db };
+  }
+
+  it('createVehicle propagates the write failure', () => {
+    const { db } = failingDb();
+    expect(() => createVehicle(db, newVehicle)).toThrow('sqlite locked');
+  });
+
+  it('updateVehicle propagates the write failure', () => {
+    const { db } = failingDb();
+    expect(() => updateVehicle(db, 7, newVehicle)).toThrow('sqlite locked');
+  });
+
+  it('updateOdometer propagates the write failure', () => {
+    const { db } = failingDb();
+    expect(() => updateOdometer(db, 7, 300000)).toThrow('sqlite locked');
+  });
+
+  it('archiveVehicle propagates the write failure', () => {
+    const { db } = failingDb();
+    expect(() => archiveVehicle(db, 7)).toThrow('sqlite locked');
+  });
+});

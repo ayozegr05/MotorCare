@@ -19,6 +19,8 @@ export interface GarageState {
   activeVehicleId: number | null;
   loading: boolean;
   error: boolean;
+  /** True when the last set-active preference write failed. */
+  actionError: boolean;
 }
 
 export function useGarage() {
@@ -27,6 +29,7 @@ export function useGarage() {
     activeVehicleId: null,
     loading: true,
     error: false,
+    actionError: false,
   });
 
   const refresh = useCallback(async () => {
@@ -34,7 +37,7 @@ export function useGarage() {
       const db = getDatabase();
       const vehicles = listVehicles(db);
       const activeVehicleId = await resolveActiveVehicleId(db);
-      setState({ vehicles, activeVehicleId, loading: false, error: false });
+      setState({ vehicles, activeVehicleId, loading: false, error: false, actionError: false });
     } catch {
       setState((s) => ({ ...s, loading: false, error: true }));
     }
@@ -48,8 +51,15 @@ export function useGarage() {
 
   const setActive = useCallback(
     async (id: number) => {
-      await saveActiveVehicleId(id);
-      await refresh();
+      try {
+        await saveActiveVehicleId(id);
+        await refresh();
+      } catch (error) {
+        // The stored active id is unchanged — the card keeps showing
+        // "set active" so the selection is never presented as confirmed.
+        console.error('Active vehicle preference could not be saved', error);
+        setState((s) => ({ ...s, actionError: true }));
+      }
     },
     [refresh],
   );
@@ -62,6 +72,8 @@ export interface VehicleState {
   isActive: boolean;
   loading: boolean;
   error: boolean;
+  /** True when the last set-active preference write failed. */
+  actionError: boolean;
 }
 
 export function useVehicle(id: number) {
@@ -70,6 +82,7 @@ export function useVehicle(id: number) {
     isActive: false,
     loading: true,
     error: false,
+    actionError: false,
   });
 
   const refresh = useCallback(async () => {
@@ -82,6 +95,7 @@ export function useVehicle(id: number) {
         isActive: vehicle !== null && activeVehicleId === id,
         loading: false,
         error: false,
+        actionError: false,
       });
     } catch {
       setState((s) => ({ ...s, loading: false, error: true }));
@@ -95,8 +109,15 @@ export function useVehicle(id: number) {
   );
 
   const setActive = useCallback(async () => {
-    await saveActiveVehicleId(id);
-    await refresh();
+    try {
+      await saveActiveVehicleId(id);
+      await refresh();
+    } catch (error) {
+      // The selection was not persisted — `isActive` stays false and the
+      // screen surfaces `actionError` so the user can retry.
+      console.error('Active vehicle preference could not be saved', error);
+      setState((s) => ({ ...s, actionError: true }));
+    }
   }, [id, refresh]);
 
   return { ...state, refresh, setActive };

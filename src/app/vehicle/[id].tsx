@@ -32,22 +32,34 @@ export default function VehicleDetailScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const vehicleId = Number(id);
-  const { vehicle, isActive, loading, error, refresh, setActive } = useVehicle(vehicleId);
+  const { vehicle, isActive, loading, error, actionError, refresh, setActive } =
+    useVehicle(vehicleId);
   const [odometerInput, setOdometerInput] = useState('');
   const [odometerError, setOdometerError] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const language = i18n.language as AppLanguage;
 
-  const submitOdometer = () => {
+  const submitOdometer = async () => {
     if (!vehicle) return;
     const parsed = parseUserNumber(odometerInput);
     if (!Number.isFinite(parsed) || parsed < 0) {
       setOdometerError(t('validation.invalidOdometer'));
       return;
     }
-    setOdometerError(null);
-    updateOdometer(getDatabase(), vehicle.id, distanceToKm(parsed, vehicle.preferredDistanceUnit));
-    setOdometerInput('');
-    refresh();
+    try {
+      updateOdometer(
+        getDatabase(),
+        vehicle.id,
+        distanceToKm(parsed, vehicle.preferredDistanceUnit),
+      );
+      setOdometerError(null);
+      setOdometerInput('');
+      await refresh();
+    } catch (storageError) {
+      // The typed value stays in the field so the user can retry.
+      console.error('Odometer update failed', storageError);
+      setOdometerError(t('vehicles.odometerError'));
+    }
   };
 
   const confirmArchive = () => {
@@ -58,8 +70,14 @@ export default function VehicleDetailScreen() {
         text: t('vehicles.archiveConfirm'),
         style: 'destructive',
         onPress: () => {
-          archiveVehicle(getDatabase(), vehicle.id);
-          router.back();
+          try {
+            archiveVehicle(getDatabase(), vehicle.id);
+            router.back();
+          } catch (storageError) {
+            // Stay on screen and surface a translated, retryable error.
+            console.error('Vehicle archive failed', storageError);
+            setArchiveError(t('vehicles.archiveError'));
+          }
         },
       },
     ]);
@@ -150,6 +168,16 @@ export default function VehicleDetailScreen() {
                   <ThemedText type="smallBold">{t('vehicles.setActive')}</ThemedText>
                 </Pressable>
               ) : null}
+              {actionError ? (
+                <ThemedText type="small" style={styles.errorText}>
+                  {t('vehicles.setActiveError')}
+                </ThemedText>
+              ) : null}
+              {archiveError ? (
+                <ThemedText type="small" style={styles.errorText}>
+                  {archiveError}
+                </ThemedText>
+              ) : null}
               <Link href={`/vehicle/${vehicle.id}/edit`} asChild>
                 <Pressable
                   accessibilityRole="button"
@@ -233,5 +261,9 @@ const styles = StyleSheet.create({
   },
   archiveText: {
     color: '#D92D20',
+  },
+  errorText: {
+    color: '#D92D20',
+    textAlign: 'center',
   },
 });

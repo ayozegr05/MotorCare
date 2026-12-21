@@ -71,6 +71,49 @@ describe('active vehicle preference', () => {
   });
 });
 
+describe('saveActiveVehicleId failures', () => {
+  it('rejects when AsyncStorage fails so the caller can surface an error', async () => {
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(saveActiveVehicleId(7)).rejects.toThrow('disk full');
+  });
+
+  it('leaves no persisted selection after a failed save', async () => {
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(saveActiveVehicleId(7)).rejects.toThrow();
+
+    // The vehicle is not presented as active: nothing was stored.
+    await expect(resolveActiveVehicleId(dbReturning(vehicleDbRow()))).resolves.toBeNull();
+  });
+
+  it('a retry persists correctly after a failed save', async () => {
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(saveActiveVehicleId(7)).rejects.toThrow();
+    await saveActiveVehicleId(7);
+
+    await expect(resolveActiveVehicleId(dbReturning(vehicleDbRow()))).resolves.toBe(7);
+  });
+
+  it('a failed preference write does not touch vehicle domain data', async () => {
+    const readDb = jest.fn(() => vehicleDbRow() as never);
+    const db: VehicleDatabase = {
+      runSync: () => ({ lastInsertRowId: 0 }),
+      getAllSync: () => [],
+      getFirstSync: readDb,
+    };
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(saveActiveVehicleId(7)).rejects.toThrow();
+
+    // The failed write stored nothing, so resolution never reaches the
+    // database layer and domain data is untouched.
+    await expect(resolveActiveVehicleId(db)).resolves.toBeNull();
+    expect(readDb).not.toHaveBeenCalled();
+  });
+});
+
 describe('resolveActiveVehicleId', () => {
   it('returns the id when the vehicle exists and is not archived', async () => {
     await saveActiveVehicleId(7);
