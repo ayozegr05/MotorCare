@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormField } from '@/components/form-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
 import { archiveVehicle, updateOdometer } from '@/features/vehicles/repository';
 import { formatDistance, distanceToKm, parseUserNumber } from '@/features/vehicles/units';
@@ -257,13 +257,13 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   archiveButton: {
-    backgroundColor: '#FDECEA',
+    backgroundColor: MotorColors.errorSurface,
   },
   archiveText: {
-    color: '#D92D20',
+    color: MotorColors.error,
   },
   errorText: {
-    color: '#D92D20',
+    color: MotorColors.error,
     textAlign: 'center',
   },
 });
