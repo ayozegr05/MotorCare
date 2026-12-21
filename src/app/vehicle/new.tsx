@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
-import { resolveActiveVehicleId, saveActiveVehicleId } from '@/features/vehicles/active-vehicle';
+import { ensureActiveVehicleId } from '@/features/vehicles/active-vehicle';
 import { createVehicle } from '@/features/vehicles/repository';
 import { VehicleForm } from '@/features/vehicles/vehicle-form';
 
@@ -23,13 +23,12 @@ export default function NewVehicleScreen() {
             const db = getDatabase();
             const created = createVehicle(db, data);
             // First vehicle becomes active automatically when none is set. A
-            // failed preference write must not block creation nor pretend the
-            // vehicle was marked active — the garage shows it without the
-            // badge so it can be set explicitly.
+            // failed preference read or write must not block creation nor
+            // pretend the vehicle was marked active — and a read failure must
+            // never trigger an auto-selection that would overwrite an
+            // existing stored preference.
             try {
-              if ((await resolveActiveVehicleId(db)) === null) {
-                await saveActiveVehicleId(created.id);
-              }
+              await ensureActiveVehicleId(db, created.id);
             } catch (error) {
               console.error('Active vehicle preference could not be saved', error);
               Alert.alert(t('states.errorTitle'), t('vehicles.setActiveError'));

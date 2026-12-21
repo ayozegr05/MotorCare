@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import {
   clearActiveVehicleId,
+  ensureActiveVehicleId,
   loadActiveVehicleId,
   resolveActiveVehicleId,
   saveActiveVehicleId,
@@ -44,6 +45,7 @@ function vehicleDbRow(archivedAt: string | null = null) {
 }
 
 beforeEach(async () => {
+  jest.clearAllMocks();
   await AsyncStorage.clear();
 });
 
@@ -111,6 +113,49 @@ describe('saveActiveVehicleId failures', () => {
     // database layer and domain data is untouched.
     await expect(resolveActiveVehicleId(db)).resolves.toBeNull();
     expect(readDb).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadActiveVehicleId read failures', () => {
+  it('propagates a storage read failure instead of reporting empty', async () => {
+    await AsyncStorage.setItem(KEY, '7');
+    jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(loadActiveVehicleId()).rejects.toThrow('storage unavailable');
+
+    // The stored preference is still intact underneath the failure.
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBe('7');
+  });
+});
+
+describe('ensureActiveVehicleId — first-vehicle auto-selection', () => {
+  it('auto-selects the new vehicle when no preference exists', async () => {
+    await ensureActiveVehicleId(dbReturning(null), 8);
+
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBe('8');
+  });
+
+  it('does not overwrite an existing active preference', async () => {
+    await AsyncStorage.setItem(KEY, '7');
+
+    await ensureActiveVehicleId(dbReturning(vehicleDbRow()), 8);
+
+    expect(AsyncStorage.setItem).not.toHaveBeenCalledWith(KEY, '8');
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBe('7');
+  });
+
+  it('keeps the stored preference and skips auto-selection when the read fails', async () => {
+    // Regression: a transient read failure was treated as "no preference",
+    // overwriting the stored active id (7) with the new vehicle (8).
+    await AsyncStorage.setItem(KEY, '7');
+    jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error('storage unavailable'));
+
+    await expect(ensureActiveVehicleId(dbReturning(vehicleDbRow()), 8)).rejects.toThrow(
+      'storage unavailable',
+    );
+
+    expect(AsyncStorage.setItem).not.toHaveBeenCalledWith(KEY, '8');
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBe('7');
   });
 });
 

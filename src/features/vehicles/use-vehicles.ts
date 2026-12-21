@@ -38,7 +38,8 @@ export function useGarage() {
       const vehicles = listVehicles(db);
       const activeVehicleId = await resolveActiveVehicleId(db);
       setState({ vehicles, activeVehicleId, loading: false, error: false, actionError: false });
-    } catch {
+    } catch (loadError) {
+      console.error('Vehicle garage could not be loaded', loadError);
       setState((s) => ({ ...s, loading: false, error: true }));
     }
   }, []);
@@ -97,7 +98,8 @@ export function useVehicle(id: number) {
         error: false,
         actionError: false,
       });
-    } catch {
+    } catch (loadError) {
+      console.error('Vehicle could not be loaded', loadError);
       setState((s) => ({ ...s, loading: false, error: true }));
     }
   }, [id]);
