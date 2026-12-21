@@ -28,9 +28,16 @@ describe('applyMigrations', () => {
 
     applyMigrations(db, makeMigrations(2, 1));
 
-    expect(calls.filter((c) => c.startsWith('SQL_'))).toEqual(['SQL_1', 'SQL_2']);
-    expect(calls).toContain('PRAGMA user_version = 1');
-    expect(calls).toContain('PRAGMA user_version = 2');
+    expect(calls).toEqual([
+      'BEGIN',
+      'SQL_1',
+      'PRAGMA user_version = 1',
+      'COMMIT',
+      'BEGIN',
+      'SQL_2',
+      'PRAGMA user_version = 2',
+      'COMMIT',
+    ]);
   });
 
   it('skips migrations already applied', () => {

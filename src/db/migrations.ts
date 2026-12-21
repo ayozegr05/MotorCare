@@ -2,9 +2,9 @@
  * SQLite migration runner.
  *
  * Schema versioning uses SQLite's built-in `PRAGMA user_version`. Each
- * migration runs in its own transaction; `user_version` is bumped only after
- * the migration commits, so a failed migration never leaves a half-applied
- * version number.
+ * migration runs in its own transaction and `user_version` is updated inside
+ * that transaction before `COMMIT`, so a version bump can never be separated
+ * from the schema change it describes.
  *
  * Migrations are append-only: never edit an already-shipped migration, add a
  * new one with the next id instead.
@@ -51,11 +51,11 @@ export function applyMigrations(db: MigrationDatabase, all: Migration[]): void {
       for (const statement of migration.statements) {
         db.execSync(statement);
       }
+      db.execSync(`PRAGMA user_version = ${migration.id}`);
       db.execSync('COMMIT');
     } catch (error) {
       db.execSync('ROLLBACK');
       throw new Error(`Migration ${migration.id} (${migration.name}) failed`, { cause: error });
     }
-    db.execSync(`PRAGMA user_version = ${migration.id}`);
   }
 }
