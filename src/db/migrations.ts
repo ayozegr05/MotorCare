@@ -26,10 +26,37 @@ export interface Migration {
 }
 
 /**
- * Ordered list of schema migrations. Empty in Phase 0 — the first domain
- * tables (vehicles) arrive with Phase 1.
+ * Ordered list of schema migrations. Append-only: never edit an entry once it
+ * has shipped.
  */
-export const migrations: Migration[] = [];
+export const migrations: Migration[] = [
+  {
+    id: 1,
+    name: 'create_vehicles',
+    statements: [
+      `CREATE TABLE vehicles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vehicle_type TEXT NOT NULL CHECK (vehicle_type IN ('car', 'motorcycle')),
+        make TEXT NOT NULL,
+        model TEXT NOT NULL,
+        year INTEGER NOT NULL CHECK (year BETWEEN 1886 AND 2100),
+        engine TEXT NOT NULL,
+        fuel_type TEXT NOT NULL CHECK (
+          fuel_type IN ('petrol', 'diesel', 'hybrid', 'electric', 'other', 'unknown')
+        ),
+        odometer_km REAL NOT NULL CHECK (odometer_km >= 0),
+        preferred_distance_unit TEXT NOT NULL DEFAULT 'km'
+          CHECK (preferred_distance_unit IN ('km', 'mi')),
+        photo_uri TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        archived_at TEXT
+      )`,
+      'CREATE INDEX idx_vehicles_archived_at ON vehicles (archived_at)',
+    ],
+  },
+];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {
   return db.getFirstSync<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
