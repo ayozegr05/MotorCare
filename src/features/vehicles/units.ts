@@ -1,0 +1,38 @@
+/**
+ * Canonical distance handling.
+ *
+ * The odometer is always stored in kilometres. Miles are converted only at the
+ * input/output boundary using the exact international factor (1 mi =
+ * 1.609344 km), so a mi→km→mi round-trip preserves the entered value within
+ * floating-point tolerance (~1e-9 relative).
+ */
+
+import { formatNumber } from '@/lib/format';
+import type { AppLanguage } from '@/i18n';
+import type { DistanceUnit } from '@/features/vehicles/types';
+
+export const KM_PER_MILE = 1.609344;
+
+/** Converts a user-entered distance into canonical kilometres. */
+export function distanceToKm(value: number, unit: DistanceUnit): number {
+  return unit === 'mi' ? value * KM_PER_MILE : value;
+}
+
+/** Converts canonical kilometres into the vehicle's display unit. */
+export function kmToDistance(km: number, unit: DistanceUnit): number {
+  return unit === 'mi' ? km / KM_PER_MILE : km;
+}
+
+/**
+ * Formats a canonical kilometre value for display in the given unit, e.g.
+ * "275,370 km" or "171,107 mi". `unitLabel` allows a localized unit string;
+ * it defaults to the unit code.
+ */
+export function formatDistance(
+  km: number,
+  unit: DistanceUnit,
+  language: AppLanguage,
+  unitLabel: string = unit,
+): string {
+  return `${formatNumber(kmToDistance(km, unit), language)} ${unitLabel}`;
+}
