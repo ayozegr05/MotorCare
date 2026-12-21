@@ -16,6 +16,7 @@ import {
   type NewVehicle,
   type VehicleType,
 } from '@/features/vehicles/types';
+import { convertOdometerText } from '@/features/vehicles/units';
 import {
   validateVehicleInput,
   type VehicleField,
@@ -121,7 +122,17 @@ export function VehicleForm({ initial, submitLabel, onSubmit }: VehicleFormProps
           label: t(v === 'km' ? 'units.kilometres' : 'units.miles'),
         }))}
         selected={values.preferredDistanceUnit as DistanceUnit}
-        onSelect={(v) => set('preferredDistanceUnit', v)}
+        onSelect={(v) =>
+          setValues((prev) => ({
+            ...prev,
+            preferredDistanceUnit: v,
+            odometer: convertOdometerText(
+              prev.odometer,
+              prev.preferredDistanceUnit as DistanceUnit,
+              v,
+            ),
+          }))
+        }
         error={errorFor('preferredDistanceUnit')}
       />
       <FormField

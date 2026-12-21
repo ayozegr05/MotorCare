@@ -13,6 +13,18 @@ import type { DistanceUnit } from '@/features/vehicles/types';
 
 export const KM_PER_MILE = 1.609344;
 
+/** Max decimals shown when converting the odometer text between units. */
+const ODOMETER_DISPLAY_MAX_DECIMALS = 4;
+
+/**
+ * Parses a number the user typed, tolerating a decimal comma. Returns NaN for
+ * empty input — `Number('')` would silently coerce to 0.
+ */
+export function parseUserNumber(raw: string): number {
+  const normalized = raw.trim().replace(/\s/g, '').replace(',', '.');
+  return normalized === '' ? NaN : Number(normalized);
+}
+
 /** Converts a user-entered distance into canonical kilometres. */
 export function distanceToKm(value: number, unit: DistanceUnit): number {
   return unit === 'mi' ? value * KM_PER_MILE : value;
@@ -21,6 +33,34 @@ export function distanceToKm(value: number, unit: DistanceUnit): number {
 /** Converts canonical kilometres into the vehicle's display unit. */
 export function kmToDistance(km: number, unit: DistanceUnit): number {
   return unit === 'mi' ? km / KM_PER_MILE : km;
+}
+
+/**
+ * Converts an odometer text between display units while preserving the same
+ * physical distance.
+ *
+ * Rules:
+ * - Same unit, empty or unparsable text → returned unchanged (empty stays
+ *   empty; invalid text is preserved so validation can flag it).
+ * - Otherwise the value is converted through canonical kilometres and shown
+ *   with at most {@link ODOMETER_DISPLAY_MAX_DECIMALS} decimals, which keeps
+ *   the round-trip error at sub-metre level.
+ */
+export function convertOdometerText(
+  rawText: string,
+  fromUnit: DistanceUnit,
+  toUnit: DistanceUnit,
+): string {
+  if (fromUnit === toUnit) {
+    return rawText;
+  }
+  const parsed = parseUserNumber(rawText);
+  if (rawText.trim() === '' || !Number.isFinite(parsed) || parsed < 0) {
+    return rawText;
+  }
+  const factor = 10 ** ODOMETER_DISPLAY_MAX_DECIMALS;
+  const converted = kmToDistance(distanceToKm(parsed, fromUnit), toUnit);
+  return String(Math.round(converted * factor) / factor);
 }
 
 /**

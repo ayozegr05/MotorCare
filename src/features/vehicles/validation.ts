@@ -7,7 +7,7 @@
  * to translated messages.
  */
 
-import { distanceToKm } from '@/features/vehicles/units';
+import { distanceToKm, parseUserNumber } from '@/features/vehicles/units';
 import {
   DISTANCE_UNITS,
   FUEL_TYPES,
@@ -56,15 +56,6 @@ function isMember<T extends readonly string[]>(value: string, allowed: T): value
 function normalizeOptional(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
-}
-
-/**
- * Parses a number the user typed, tolerating a decimal comma. Returns NaN for
- * empty input — `Number('')` would silently coerce to 0.
- */
-export function parseUserNumber(raw: string): number {
-  const normalized = raw.trim().replace(/\s/g, '').replace(',', '.');
-  return normalized === '' ? NaN : Number(normalized);
 }
 
 export function validateVehicleInput(
