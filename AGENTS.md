@@ -1,3 +1,22 @@
+# MotorCare
+
+Local-first vehicle care and maintenance app (Expo + React Native + TypeScript).
+Product direction lives in `docs/` — read `docs/PRODUCT.md`,
+`docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before making changes.
+
+Project rules:
+
+- All user-facing strings go through i18n (`src/i18n/locales/{en,es}.json`);
+  keep both files key-identical.
+- Domain data in SQLite via `src/db/` migrations (append-only); preferences in
+  AsyncStorage.
+- Git: repo-local identity `Ayoze Gómez Rosa <ayozegr05@gmail.com>`; work on
+  phase/feature branches; never merge PRs; never run native builds or store
+  submissions without explicit owner approval.
+- Documentation stays in English.
+
+---
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
