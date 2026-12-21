@@ -1,0 +1,30 @@
+{
+  "app": {
+    "name": "MotorCare"
+  },
+  "common": {
+    "ok": "OK",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "back": "Back"
+  },
+  "home": {
+    "title": "Garage",
+    "emptyTitle": "No vehicles yet",
+    "emptyDescription": "MotorCare will help you track oil level, top-ups, consumption, maintenance and costs for your vehicles.",
+    "foundationNotice": "Project foundation — vehicle management arrives in Phase 1."
+  },
+  "settings": {
+    "language": "Language",
+    "languageSystem": "System default",
+    "languageEn": "English",
+    "languageEs": "Español"
+  },
+  "units": {
+    "kilometer": "km",
+    "liter": "L",
+    "literPerThousandKm": "L/1000 km"
+  }
+}

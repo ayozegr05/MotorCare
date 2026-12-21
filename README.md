@@ -1,56 +1,77 @@
-# Welcome to your Expo app 👋
+# MotorCare
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Local-first vehicle care and maintenance tracker for Android and iOS. MotorCare
+helps you monitor engine oil level, record top-ups, track oil consumption and
+possible leaks, and keep a full history of maintenance, parts, tires and
+ownership costs — with reminders so nothing is forgotten.
 
-## Get started
+Built with Expo, React Native and TypeScript. All data lives on-device in
+SQLite. No account, no backend, no cloud — your garage is yours.
 
-1. Install dependencies
+## Status
 
-   ```bash
-   npm install
-   ```
+**Phase 0 — product definition and technical foundation.** The app currently
+ships the project scaffold, a bilingual (EN/ES) foundation, and the database
+migration infrastructure. Vehicle management arrives in Phase 1. See
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
-2. Start the app
+## Stack
 
-   ```bash
-   npx expo start
-   ```
+- Expo SDK 58 / React Native 0.88 / TypeScript (strict)
+- Expo Router (file-based navigation, `src/app/`)
+- expo-sqlite — durable local storage with a versioned migration runner
+- i18next + react-i18next + expo-localization — EN/ES, device fallback,
+  persisted user preference
+- expo-notifications — reserved for maintenance reminders (Phase 3)
+- Jest + jest-expo, ESLint (eslint-config-expo) + Prettier
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting started
 
 ```bash
-npm run reset-project
+npm install
+npx expo start        # Metro dev server
+npm run android       # Android emulator / device
+npm run ios           # iOS (requires macOS)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+`expo-sqlite` and `expo-notifications` are native modules. They work inside
+Expo Go for quick iteration; a development build
+(`eas build --profile development`) is recommended once persistence and
+notifications are exercised seriously.
 
-### Other setup steps
+## Scripts
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Command                | Purpose                 |
+| ---------------------- | ----------------------- |
+| `npm run lint`         | ESLint via `expo lint`  |
+| `npm run typecheck`    | `tsc --noEmit` (strict) |
+| `npm test`             | Jest unit tests         |
+| `npm run format`       | Prettier write          |
+| `npm run format:check` | Prettier check (CI)     |
 
-## Learn more
+## Project structure
 
-To learn more about developing your project with Expo, look at the following resources:
+```
+src/
+  app/          Expo Router screens (routes only)
+  components/   Reusable UI components
+  constants/    Theme tokens (colors, spacing, fonts)
+  db/           SQLite access + migration runner
+  hooks/        Shared hooks (theme, color scheme)
+  i18n/         i18n init, language storage, en/es resources
+  lib/          Pure helpers (locale-aware formatting)
+docs/           Product, roadmap, architecture, decisions
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Documentation
 
-## Join the community
+- [docs/PRODUCT.md](docs/PRODUCT.md) — vision, priorities, domain model
+- [docs/ROADMAP.md](docs/ROADMAP.md) — phased delivery plan
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — technical design
+- [docs/DECISIONS.md](docs/DECISIONS.md) — decision log (ADR-style)
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) — workflow and conventions
+- [docs/follow-ups.md](docs/follow-ups.md) — open questions and pending work
 
-Join our community of developers creating universal apps.
+## License
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+MIT — see [LICENSE](LICENSE).
