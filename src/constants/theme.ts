@@ -60,3 +60,59 @@ export const Spacing = {
 } as const;
 
 export const MaxContentWidth = 800;
+
+/**
+ * MotorCare visual tokens — the approved Phase 1.5 palette and geometry
+ * (docs/DESIGN.md). `Colors` above still serves the current screens; the
+ * restyle PRs migrate screens/components onto these tokens.
+ */
+export const MotorColors = {
+  /** App background — light blue-grey. */
+  background: '#EEF3F5',
+  /** Cards and elevated surfaces. */
+  surface: '#FFFFFF',
+  /** Petroleum blue — detail/form headers. */
+  petroleum: '#123B4A',
+  /** Teal — primary actions, active tab/selection. */
+  action: '#0B8F87',
+  /** Amber — upcoming maintenance only. */
+  warning: '#E5A33D',
+  /** Red — overdue, urgent or destructive only. */
+  error: '#C94C4C',
+  /** Muted red tint — destructive-action surface. */
+  errorSurface: '#FDECEA',
+  text: '#17212B',
+  textSecondary: '#66727D',
+  border: '#DDE3E7',
+  /** Icons and text placed on the petroleum header. */
+  onPetroleum: '#FFFFFF',
+} as const;
+
+export const Radii = {
+  small: 8,
+  medium: 12,
+  card: 16,
+} as const;
+
+/** Very soft elevation for cards — see docs/DESIGN.md. */
+export const Shadows = {
+  card: {
+    shadowColor: MotorColors.text,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+} as const;
+
+/** Minimum interactive target size (pt/dp). */
+export const MinTouchTarget = 44;
+
+/** Shared type scale used by `ThemedText` styles. */
+export const FontSize = {
+  code: 12,
+  small: 14,
+  body: 16,
+  subtitle: 32,
+  title: 48,
+} as const;

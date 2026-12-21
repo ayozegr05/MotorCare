@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { MotorColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface OptionRowProps<T extends string> {
@@ -69,6 +69,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   errorText: {
-    color: '#D92D20',
+    color: MotorColors.error,
   },
 });

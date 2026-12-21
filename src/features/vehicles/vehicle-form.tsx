@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FormField } from '@/components/form-field';
 import { OptionRow } from '@/components/option-row';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { MotorColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   DISTANCE_UNITS,
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   submitError: {
-    color: '#D92D20',
+    color: MotorColors.error,
     textAlign: 'center',
   },
 });

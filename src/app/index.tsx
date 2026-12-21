@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LanguageSelector } from '@/components/language-selector';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
 import { VehicleCard } from '@/features/vehicles/vehicle-card';
 import { useGarage } from '@/features/vehicles/use-vehicles';
 import { useTheme } from '@/hooks/use-theme';
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three,
   },
   actionError: {
-    color: '#D92D20',
+    color: MotorColors.error,
     textAlign: 'center',
   },
 });

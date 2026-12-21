@@ -1,7 +1,7 @@
 import { StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { MotorColors, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface FormFieldProps {
@@ -40,7 +40,7 @@ export function FormField({
           {
             color: theme.text,
             backgroundColor: theme.backgroundElement,
-            borderColor: error ? '#D92D20' : 'transparent',
+            borderColor: error ? MotorColors.error : 'transparent',
           },
           multiline && styles.multiline,
         ]}
@@ -70,6 +70,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   errorText: {
-    color: '#D92D20',
+    color: MotorColors.error,
   },
 });
