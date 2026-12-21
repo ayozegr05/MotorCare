@@ -1,0 +1,93 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import {
+  clearActiveVehicleId,
+  loadActiveVehicleId,
+  resolveActiveVehicleId,
+  saveActiveVehicleId,
+} from '@/features/vehicles/active-vehicle';
+import type { VehicleDatabase } from '@/features/vehicles/repository';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- official jest mock entry point
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+const KEY = '@motorcare/active-vehicle-id';
+
+function dbReturning(row: Record<string, unknown> | null): VehicleDatabase {
+  return {
+    runSync: () => ({ lastInsertRowId: 0 }),
+    getAllSync: () => [],
+    getFirstSync: () => row as never,
+  };
+}
+
+function vehicleDbRow(archivedAt: string | null = null) {
+  return {
+    id: 7,
+    vehicle_type: 'car',
+    make: 'SEAT',
+    model: 'Ibiza 6K',
+    year: 1996,
+    engine: '1.4',
+    fuel_type: 'petrol',
+    odometer_km: 275370,
+    preferred_distance_unit: 'km',
+    photo_uri: null,
+    notes: null,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    archived_at: archivedAt,
+  };
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+});
+
+describe('active vehicle preference', () => {
+  it('saves and loads the active vehicle id', async () => {
+    await saveActiveVehicleId(7);
+    await expect(loadActiveVehicleId()).resolves.toBe(7);
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBe('7');
+  });
+
+  it('returns null when nothing is stored', async () => {
+    await expect(loadActiveVehicleId()).resolves.toBeNull();
+  });
+
+  it.each(['abc', '-2', '0', '3.5'])('rejects stored value "%s" and clears it', async (value) => {
+    await AsyncStorage.setItem(KEY, value);
+    await expect(loadActiveVehicleId()).resolves.toBeNull();
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBeNull();
+  });
+
+  it('clears the preference', async () => {
+    await saveActiveVehicleId(7);
+    await clearActiveVehicleId();
+    await expect(loadActiveVehicleId()).resolves.toBeNull();
+  });
+});
+
+describe('resolveActiveVehicleId', () => {
+  it('returns the id when the vehicle exists and is not archived', async () => {
+    await saveActiveVehicleId(7);
+    await expect(resolveActiveVehicleId(dbReturning(vehicleDbRow()))).resolves.toBe(7);
+  });
+
+  it('clears and rejects an archived active vehicle', async () => {
+    await saveActiveVehicleId(7);
+    const db = dbReturning(vehicleDbRow('2026-02-02T00:00:00.000Z'));
+
+    await expect(resolveActiveVehicleId(db)).resolves.toBeNull();
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBeNull();
+  });
+
+  it('clears and rejects a nonexistent active vehicle', async () => {
+    await saveActiveVehicleId(42);
+    await expect(resolveActiveVehicleId(dbReturning(null))).resolves.toBeNull();
+    await expect(AsyncStorage.getItem(KEY)).resolves.toBeNull();
+  });
+});

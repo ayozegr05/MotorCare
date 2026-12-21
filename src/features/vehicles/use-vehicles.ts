@@ -1,0 +1,103 @@
+/**
+ * React hooks bridging vehicle persistence and screens.
+ *
+ * Plain React state — no global state library. `useFocusEffect` reloads data
+ * whenever a screen regains focus, which is sufficient for a local-first app
+ * where every mutation goes through this device's own screens.
+ */
+
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+
+import { getDatabase } from '@/db/database';
+import { resolveActiveVehicleId, saveActiveVehicleId } from '@/features/vehicles/active-vehicle';
+import { getVehicleById, listVehicles } from '@/features/vehicles/repository';
+import type { Vehicle } from '@/features/vehicles/types';
+
+export interface GarageState {
+  vehicles: Vehicle[];
+  activeVehicleId: number | null;
+  loading: boolean;
+  error: boolean;
+}
+
+export function useGarage() {
+  const [state, setState] = useState<GarageState>({
+    vehicles: [],
+    activeVehicleId: null,
+    loading: true,
+    error: false,
+  });
+
+  const refresh = useCallback(async () => {
+    try {
+      const db = getDatabase();
+      const vehicles = listVehicles(db);
+      const activeVehicleId = await resolveActiveVehicleId(db);
+      setState({ vehicles, activeVehicleId, loading: false, error: false });
+    } catch {
+      setState((s) => ({ ...s, loading: false, error: true }));
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const setActive = useCallback(
+    async (id: number) => {
+      await saveActiveVehicleId(id);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  return { ...state, refresh, setActive };
+}
+
+export interface VehicleState {
+  vehicle: Vehicle | null;
+  isActive: boolean;
+  loading: boolean;
+  error: boolean;
+}
+
+export function useVehicle(id: number) {
+  const [state, setState] = useState<VehicleState>({
+    vehicle: null,
+    isActive: false,
+    loading: true,
+    error: false,
+  });
+
+  const refresh = useCallback(async () => {
+    try {
+      const db = getDatabase();
+      const vehicle = getVehicleById(db, id);
+      const activeVehicleId = await resolveActiveVehicleId(db);
+      setState({
+        vehicle,
+        isActive: vehicle !== null && activeVehicleId === id,
+        loading: false,
+        error: false,
+      });
+    } catch {
+      setState((s) => ({ ...s, loading: false, error: true }));
+    }
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const setActive = useCallback(async () => {
+    await saveActiveVehicleId(id);
+    await refresh();
+  }, [id, refresh]);
+
+  return { ...state, refresh, setActive };
+}
