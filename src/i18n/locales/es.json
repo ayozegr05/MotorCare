@@ -1,0 +1,30 @@
+{
+  "app": {
+    "name": "MotorCare"
+  },
+  "common": {
+    "ok": "Aceptar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "back": "Atrás"
+  },
+  "home": {
+    "title": "Garaje",
+    "emptyTitle": "Aún no hay vehículos",
+    "emptyDescription": "MotorCare te ayudará a controlar el nivel de aceite, rellenos, consumo, mantenimiento y gastos de tus vehículos.",
+    "foundationNotice": "Base del proyecto — la gestión de vehículos llegará en la Fase 1."
+  },
+  "settings": {
+    "language": "Idioma",
+    "languageSystem": "Idioma del sistema",
+    "languageEn": "English",
+    "languageEs": "Español"
+  },
+  "units": {
+    "kilometer": "km",
+    "liter": "L",
+    "literPerThousandKm": "L/1000 km"
+  }
+}
