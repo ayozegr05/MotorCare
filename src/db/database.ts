@@ -10,11 +10,20 @@ let database: SQLite.SQLiteDatabase | null = null;
  * Lazily opened local database. Opening is deferred until the first feature
  * actually needs persistence so app start-up and tests never pay the cost.
  * Pending migrations run once, on first access.
+ *
+ * The connection is only cached after migrations succeed. If they fail the
+ * handle is closed and a later call retries the whole initialization.
  */
 export function getDatabase(): SQLite.SQLiteDatabase {
   if (!database) {
-    database = SQLite.openDatabaseSync(DATABASE_NAME);
-    runMigrations(database);
+    const opened = SQLite.openDatabaseSync(DATABASE_NAME);
+    try {
+      runMigrations(opened);
+    } catch (error) {
+      opened.closeSync();
+      throw error;
+    }
+    database = opened;
   }
   return database;
 }
