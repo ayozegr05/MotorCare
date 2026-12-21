@@ -8,23 +8,76 @@
     "save": "Save",
     "delete": "Delete",
     "edit": "Edit",
-    "back": "Back"
+    "back": "Back",
+    "retry": "Retry"
   },
-  "home": {
+  "garage": {
     "title": "Garage",
+    "addVehicle": "Add vehicle",
     "emptyTitle": "No vehicles yet",
-    "emptyDescription": "MotorCare will help you track oil level, top-ups, consumption, maintenance and costs for your vehicles.",
-    "foundationNotice": "Project foundation — vehicle management arrives in Phase 1."
+    "emptyDescription": "Add your first car or motorcycle to start tracking oil, maintenance and costs.",
+    "loadError": "Your vehicles could not be loaded."
+  },
+  "vehicles": {
+    "vehicle": "Vehicle",
+    "type": "Vehicle type",
+    "car": "Car",
+    "motorcycle": "Motorcycle",
+    "make": "Make",
+    "model": "Model",
+    "year": "Year",
+    "engine": "Engine",
+    "fuelType": "Fuel type",
+    "currentOdometer": "Current odometer",
+    "distanceUnit": "Distance unit",
+    "notes": "Notes",
+    "createTitle": "Add vehicle",
+    "editTitle": "Edit vehicle",
+    "active": "Active",
+    "setActive": "Set as active",
+    "updateOdometer": "Update odometer",
+    "archive": "Archive vehicle",
+    "archiveTitle": "Archive vehicle?",
+    "archiveMessage": "The vehicle will be hidden from the garage. Its stored data and future history will be preserved.",
+    "archiveConfirm": "Archive",
+    "notFound": "Vehicle not found",
+    "saveError": "The vehicle could not be saved. Please try again.",
+    "odometerError": "The odometer could not be updated. Please try again.",
+    "archiveError": "The vehicle could not be archived. Please try again.",
+    "setActiveError": "The active vehicle could not be saved. Please try again.",
+    "fuels": {
+      "petrol": "Petrol",
+      "diesel": "Diesel",
+      "hybrid": "Hybrid",
+      "electric": "Electric",
+      "other": "Other",
+      "unknown": "Unknown"
+    }
+  },
+  "units": {
+    "kilometer": "km",
+    "mile": "mi",
+    "kilometres": "Kilometres",
+    "miles": "Miles",
+    "liter": "L",
+    "literPerThousandKm": "L/1000 km"
+  },
+  "validation": {
+    "required": "Required field",
+    "invalidVehicleType": "Select a vehicle type",
+    "invalidFuelType": "Select a fuel type",
+    "invalidDistanceUnit": "Select a distance unit",
+    "invalidYear": "Enter a valid year",
+    "invalidOdometer": "Enter a valid, non-negative odometer"
+  },
+  "states": {
+    "loading": "Loading…",
+    "errorTitle": "Something went wrong"
   },
   "settings": {
     "language": "Language",
     "languageSystem": "System default",
     "languageEn": "English",
     "languageEs": "Español"
-  },
-  "units": {
-    "kilometer": "km",
-    "liter": "L",
-    "literPerThousandKm": "L/1000 km"
   }
 }

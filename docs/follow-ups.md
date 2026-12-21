@@ -22,6 +22,11 @@ choice is left open; remove it once resolved.
 
 ## Deferred work
 
+- **Vehicle photo picker**: `photo_uri` exists in the schema (nullable) but
+  Phase 1 ships no picker — it needs `expo-image-picker`, runtime permissions
+  and asset handling. Scoped for a later phase.
+- **Permanent vehicle deletion**: intentionally not implemented — archive
+  only. A destructive purge, if ever wanted, needs its own design.
 - Custom MotorCare app icon / splash / brand assets (currently the Expo
   template defaults).
 - `expo-notifications` config plugin options (Android channel, icon, color) —
@@ -32,6 +37,9 @@ choice is left open; remove it once resolved.
   after the device language changed while suspended (deferred from the Phase 0
   audit corrections).
 - Component-level tests (Testing Library) once there is real UI logic.
+  Manual check meanwhile: in the garage, tapping "Set active" on a vehicle
+  card must only set it active (sibling pressables, no navigation into the
+  detail screen); tapping the card body navigates to the detail.
 - `.expo/` typed routes output is generated on `expo start` — not committed.
 - Web target was removed in Phase 0 (see DECISIONS.md); a future web version
   would re-add `react-native-web`, `react-dom` and the `web` config.
