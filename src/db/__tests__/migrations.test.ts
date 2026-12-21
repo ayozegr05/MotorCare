@@ -2,12 +2,12 @@ import { describe, expect, it } from '@jest/globals';
 
 import { applyMigrations, type Migration, type MigrationDatabase } from '@/db/migrations';
 
-function createFakeDb(version = 0) {
+function createFakeDb(version = 0, failOn = 'FAIL') {
   const calls: string[] = [];
   const db: MigrationDatabase = {
     execSync(sql: string) {
       calls.push(sql);
-      if (sql === 'FAIL') {
+      if (sql === failOn) {
         throw new Error('simulated failure');
       }
     },
@@ -55,5 +55,14 @@ describe('applyMigrations', () => {
 
     expect(() => applyMigrations(db, broken)).toThrow('Migration 1 (broken) failed');
     expect(calls).toEqual(['BEGIN', 'FAIL', 'ROLLBACK']);
+  });
+
+  it('rolls back without COMMIT when the user_version bump fails', () => {
+    const { db, calls } = createFakeDb(0, 'PRAGMA user_version = 1');
+    const broken: Migration[] = [{ id: 1, name: 'version_bump', statements: ['SQL_1'] }];
+
+    expect(() => applyMigrations(db, broken)).toThrow('Migration 1 (version_bump) failed');
+    expect(calls).toEqual(['BEGIN', 'SQL_1', 'PRAGMA user_version = 1', 'ROLLBACK']);
+    expect(calls).not.toContain('COMMIT');
   });
 });
