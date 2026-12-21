@@ -37,6 +37,9 @@ choice is left open; remove it once resolved.
   after the device language changed while suspended (deferred from the Phase 0
   audit corrections).
 - Component-level tests (Testing Library) once there is real UI logic.
+  Manual check meanwhile: in the garage, tapping "Set active" on a vehicle
+  card must only set it active (sibling pressables, no navigation into the
+  detail screen); tapping the card body navigates to the detail.
 - `.expo/` typed routes output is generated on `expo start` — not committed.
 - Web target was removed in Phase 0 (see DECISIONS.md); a future web version
   would re-add `react-native-web`, `react-dom` and the `web` config.
