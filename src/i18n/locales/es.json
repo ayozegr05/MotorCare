@@ -8,23 +8,72 @@
     "save": "Guardar",
     "delete": "Eliminar",
     "edit": "Editar",
-    "back": "Atrás"
+    "back": "Atrás",
+    "retry": "Reintentar"
   },
-  "home": {
+  "garage": {
     "title": "Garaje",
+    "addVehicle": "Añadir vehículo",
     "emptyTitle": "Aún no hay vehículos",
-    "emptyDescription": "MotorCare te ayudará a controlar el nivel de aceite, rellenos, consumo, mantenimiento y gastos de tus vehículos.",
-    "foundationNotice": "Base del proyecto — la gestión de vehículos llegará en la Fase 1."
+    "emptyDescription": "Añade tu primer coche o moto para empezar a controlar aceite, mantenimiento y gastos.",
+    "loadError": "No se pudieron cargar tus vehículos."
+  },
+  "vehicles": {
+    "vehicle": "Vehículo",
+    "type": "Tipo de vehículo",
+    "car": "Coche",
+    "motorcycle": "Moto",
+    "make": "Marca",
+    "model": "Modelo",
+    "year": "Año",
+    "engine": "Motor",
+    "fuelType": "Combustible",
+    "currentOdometer": "Odómetro actual",
+    "distanceUnit": "Unidad de distancia",
+    "notes": "Notas",
+    "createTitle": "Añadir vehículo",
+    "editTitle": "Editar vehículo",
+    "active": "Activo",
+    "setActive": "Marcar como activo",
+    "updateOdometer": "Actualizar odómetro",
+    "archive": "Archivar vehículo",
+    "archiveTitle": "¿Archivar vehículo?",
+    "archiveMessage": "El vehículo se ocultará del garaje. Sus datos guardados y su historial futuro se conservarán.",
+    "archiveConfirm": "Archivar",
+    "notFound": "Vehículo no encontrado",
+    "fuels": {
+      "petrol": "Gasolina",
+      "diesel": "Diésel",
+      "hybrid": "Híbrido",
+      "electric": "Eléctrico",
+      "other": "Otro",
+      "unknown": "Desconocido"
+    }
+  },
+  "units": {
+    "kilometer": "km",
+    "mile": "mi",
+    "kilometres": "Kilómetros",
+    "miles": "Millas",
+    "liter": "L",
+    "literPerThousandKm": "L/1000 km"
+  },
+  "validation": {
+    "required": "Campo obligatorio",
+    "invalidVehicleType": "Selecciona un tipo de vehículo",
+    "invalidFuelType": "Selecciona un combustible",
+    "invalidDistanceUnit": "Selecciona una unidad de distancia",
+    "invalidYear": "Introduce un año válido",
+    "invalidOdometer": "Introduce un odómetro válido y no negativo"
+  },
+  "states": {
+    "loading": "Cargando…",
+    "errorTitle": "Algo salió mal"
   },
   "settings": {
     "language": "Idioma",
     "languageSystem": "Idioma del sistema",
     "languageEn": "English",
     "languageEs": "Español"
-  },
-  "units": {
-    "kilometer": "km",
-    "liter": "L",
-    "literPerThousandKm": "L/1000 km"
   }
 }
