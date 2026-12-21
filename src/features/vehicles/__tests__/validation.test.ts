@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { convertOdometerText } from '@/features/vehicles/units';
 import { validateVehicleInput, type VehicleFormValues } from '@/features/vehicles/validation';
 
 const validForm: VehicleFormValues = {
@@ -98,6 +99,28 @@ describe('validateVehicleInput', () => {
     const result = validate({ notes: '   ', photoUri: '' });
     expect(result.success && result.data.notes).toBeNull();
     expect(result.success && result.data.photoUri).toBeNull();
+  });
+
+  it('persists the same canonical odometer after a km → mi unit switch', () => {
+    // Regression for the unit-switch data-integrity bug: the displayed text
+    // must be converted, not reinterpreted in the new unit.
+    const switchedText = convertOdometerText('275370', 'km', 'mi');
+    const result = validate({ odometer: switchedText, preferredDistanceUnit: 'mi' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      // Same physical distance: explicit tolerance of 1 metre.
+      expect(Math.abs(result.data.odometerKm - 275370)).toBeLessThan(0.001);
+    }
+  });
+
+  it('persists the same canonical odometer after a mi → km unit switch', () => {
+    const originalKm = 275370.0238; // canonical value of a vehicle stored in mi
+    const switchedText = convertOdometerText('171107', 'mi', 'km');
+    const result = validate({ odometer: switchedText, preferredDistanceUnit: 'km' });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(Math.abs(result.data.odometerKm - originalKm)).toBeLessThan(0.001);
+    }
   });
 
   it('collects multiple field errors at once', () => {

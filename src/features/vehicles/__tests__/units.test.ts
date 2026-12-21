@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { KM_PER_MILE, distanceToKm, formatDistance, kmToDistance } from '@/features/vehicles/units';
+import {
+  KM_PER_MILE,
+  convertOdometerText,
+  distanceToKm,
+  formatDistance,
+  kmToDistance,
+  parseUserNumber,
+} from '@/features/vehicles/units';
 
 describe('distance conversion', () => {
   it('converts miles to canonical kilometres with the exact factor', () => {
@@ -24,6 +31,47 @@ describe('distance conversion', () => {
       expect(kmToDistance(distanceToKm(value, 'mi'), 'mi')).toBeCloseTo(value, 6);
       expect(distanceToKm(kmToDistance(value, 'mi'), 'mi')).toBeCloseTo(value, 6);
     }
+  });
+});
+
+describe('convertOdometerText', () => {
+  // Explicit documented tolerance: display rounding to 4 decimals keeps the
+  // round-trip error well under 1 metre (0.001 km).
+  const TOLERANCE_KM = 0.001;
+
+  it('converts km to mi preserving the same physical distance', () => {
+    const converted = convertOdometerText('275370', 'km', 'mi');
+    const backToKm = distanceToKm(parseUserNumber(converted), 'mi');
+    expect(Math.abs(backToKm - 275370)).toBeLessThan(TOLERANCE_KM);
+    expect(converted).not.toBe('275370');
+  });
+
+  it('converts mi to km preserving the same physical distance', () => {
+    const converted = convertOdometerText('171107', 'mi', 'km');
+    const canonicalKm = distanceToKm(parseUserNumber(converted), 'km');
+    expect(Math.abs(canonicalKm - distanceToKm(171107, 'mi'))).toBeLessThan(TOLERANCE_KM);
+  });
+
+  it('leaves the text unchanged when the unit does not change', () => {
+    expect(convertOdometerText('275370', 'km', 'km')).toBe('275370');
+    expect(convertOdometerText('100.5', 'mi', 'mi')).toBe('100.5');
+  });
+
+  it.each(['', '   '])('keeps the empty field empty ("%s")', (raw) => {
+    expect(convertOdometerText(raw, 'km', 'mi')).toBe(raw);
+    expect(convertOdometerText(raw, 'mi', 'km')).toBe(raw);
+  });
+
+  it.each(['abc', '-10', '1.2.3'])('preserves invalid text "%s" for validation', (raw) => {
+    expect(convertOdometerText(raw, 'km', 'mi')).toBe(raw);
+    expect(convertOdometerText(raw, 'mi', 'km')).toBe(raw);
+  });
+
+  it('supports decimal comma input', () => {
+    const converted = convertOdometerText('1609,344', 'km', 'mi');
+    expect(Math.abs(distanceToKm(parseUserNumber(converted), 'mi') - 1609.344)).toBeLessThan(
+      TOLERANCE_KM,
+    );
   });
 });
 
