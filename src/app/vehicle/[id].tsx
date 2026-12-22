@@ -1,35 +1,30 @@
-import { Link, Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FormField } from '@/components/form-field';
+import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
+import { VehicleIcon } from '@/components/vehicle-icon';
+import {
+  MaxContentWidth,
+  MinTouchTarget,
+  MotorColors,
+  Radii,
+  Shadows,
+  Spacing,
+} from '@/constants/theme';
 import { getDatabase } from '@/db/database';
 import { archiveVehicle, updateOdometer } from '@/features/vehicles/repository';
 import { formatDistance, distanceToKm, parseUserNumber } from '@/features/vehicles/units';
 import { useVehicle } from '@/features/vehicles/use-vehicles';
-import { useTheme } from '@/hooks/use-theme';
-import { i18n } from '@/i18n';
 import type { AppLanguage } from '@/i18n';
-import { useState } from 'react';
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.infoRow}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.infoLabel}>
-        {label}
-      </ThemedText>
-      <ThemedText type="default">{value}</ThemedText>
-    </View>
-  );
-}
+import { useCallback, useState } from 'react';
 
 export default function VehicleDetailScreen() {
-  const { t } = useTranslation();
-  const theme = useTheme();
+  const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const vehicleId = Number(id);
   const { vehicle, isActive, loading, error, actionError, refresh, setActive } =
@@ -37,7 +32,15 @@ export default function VehicleDetailScreen() {
   const [odometerInput, setOdometerInput] = useState('');
   const [odometerError, setOdometerError] = useState<string | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
-  const language = i18n.language as AppLanguage;
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
+
+  // Transient validation feedback: clear a stale odometer error whenever the
+  // screen regains focus (e.g. after returning from a successful edit).
+  useFocusEffect(
+    useCallback(() => {
+      setOdometerError(null);
+    }, []),
+  );
 
   const submitOdometer = async () => {
     if (!vehicle) return;
@@ -83,15 +86,56 @@ export default function VehicleDetailScreen() {
     ]);
   };
 
+  const subtitle = vehicle
+    ? [
+        t(`vehicles.${vehicle.vehicleType}`),
+        String(vehicle.year),
+        vehicle.engine || null,
+        t(`vehicles.fuels.${vehicle.fuelType}`),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : undefined;
+
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen
-        options={{ title: vehicle ? `${vehicle.make} ${vehicle.model}` : t('vehicles.vehicle') }}
-      />
-      <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
+      {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+        <ScreenHeader
+          onBack={router.back}
+          title={vehicle ? `${vehicle.make} ${vehicle.model}` : t('vehicles.vehicle')}
+          subtitle={subtitle}
+          leading={
+            vehicle ? (
+              <View style={styles.headerIconWrap}>
+                <VehicleIcon
+                  variant={vehicle.vehicleType}
+                  size={38}
+                  color={MotorColors.onPetroleum}
+                />
+              </View>
+            ) : undefined
+          }
+          trailing={
+            isActive ? (
+              <View style={styles.headerBadge}>
+                <ThemedText type="smallBold" style={styles.headerBadgeText}>
+                  {t('vehicles.active').toUpperCase()}
+                </ThemedText>
+              </View>
+            ) : undefined
+          }
+        >
+          {vehicle ? (
+            <ThemedText type="smallBold" style={styles.headerOdometer}>
+              {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+            </ThemedText>
+          ) : null}
+        </ScreenHeader>
         {loading ? (
           <ThemedView style={styles.centered}>
-            <ActivityIndicator />
+            <ActivityIndicator color={MotorColors.action} size="large" />
             <ThemedText type="small" themeColor="textSecondary">
               {t('states.loading')}
             </ThemedText>
@@ -105,67 +149,69 @@ export default function VehicleDetailScreen() {
               <Pressable
                 onPress={refresh}
                 accessibilityRole="button"
-                style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
               >
-                <ThemedText type="smallBold">{t('common.retry')}</ThemedText>
+                <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                  {t('common.retry')}
+                </ThemedText>
               </Pressable>
             ) : null}
           </ThemedView>
         ) : (
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.headerRow}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {t(`vehicles.${vehicle.vehicleType}`)}
-              </ThemedText>
-              {isActive ? (
-                <ThemedView type="backgroundSelected" style={styles.badge}>
-                  <ThemedText type="smallBold">{t('vehicles.active')}</ThemedText>
-                </ThemedView>
-              ) : null}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            {vehicle.notes ? (
+              <View style={styles.card}>
+                <ThemedText type="smallBold" style={styles.cardHeading}>
+                  {t('vehicles.notes')}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {vehicle.notes}
+                </ThemedText>
+              </View>
+            ) : null}
+
+            <View style={styles.card}>
+              <FormField
+                label={t('vehicles.updateOdometer')}
+                value={odometerInput}
+                onChangeText={(v) => {
+                  setOdometerInput(v);
+                  setOdometerError(null);
+                }}
+                keyboardType="decimal-pad"
+                placeholder={
+                  vehicle.preferredDistanceUnit === 'mi' ? t('units.miles') : t('units.kilometres')
+                }
+                error={odometerError}
+              />
+              <Pressable
+                onPress={submitOdometer}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              >
+                <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                  {t('vehicles.updateOdometer')}
+                </ThemedText>
+              </Pressable>
             </View>
 
-            <ThemedView type="backgroundElement" style={styles.section}>
-              <InfoRow label={t('vehicles.make')} value={vehicle.make} />
-              <InfoRow label={t('vehicles.model')} value={vehicle.model} />
-              <InfoRow label={t('vehicles.year')} value={String(vehicle.year)} />
-              <InfoRow label={t('vehicles.engine')} value={vehicle.engine} />
-              <InfoRow
-                label={t('vehicles.fuelType')}
-                value={t(`vehicles.fuels.${vehicle.fuelType}`)}
-              />
-              <InfoRow
-                label={t('vehicles.currentOdometer')}
-                value={formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
-              />
-              {vehicle.notes ? <InfoRow label={t('vehicles.notes')} value={vehicle.notes} /> : null}
-            </ThemedView>
-
-            <FormField
-              label={t('vehicles.updateOdometer')}
-              value={odometerInput}
-              onChangeText={setOdometerInput}
-              keyboardType="decimal-pad"
-              placeholder={
-                vehicle.preferredDistanceUnit === 'mi' ? t('units.miles') : t('units.kilometres')
-              }
-              error={odometerError}
-            />
-            <Pressable
-              onPress={submitOdometer}
-              accessibilityRole="button"
-              style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
-            >
-              <ThemedText type="smallBold">{t('vehicles.updateOdometer')}</ThemedText>
-            </Pressable>
-
-            <View style={styles.actions}>
+            <View style={styles.card}>
               {!isActive ? (
                 <Pressable
                   onPress={setActive}
                   accessibilityRole="button"
-                  style={[styles.button, { backgroundColor: theme.backgroundSelected }]}
+                  style={({ pressed }) => [
+                    styles.setActiveButton,
+                    pressed && styles.setActivePressed,
+                  ]}
                 >
-                  <ThemedText type="smallBold">{t('vehicles.setActive')}</ThemedText>
+                  <ThemedText type="smallBold" style={styles.setActiveText}>
+                    {t('vehicles.setActive')}
+                  </ThemedText>
                 </Pressable>
               ) : null}
               {actionError ? (
@@ -178,18 +224,19 @@ export default function VehicleDetailScreen() {
                   {archiveError}
                 </ThemedText>
               ) : null}
-              <Link href={`/vehicle/${vehicle.id}/edit`} asChild>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.button, { backgroundColor: theme.backgroundElement }]}
-                >
-                  <ThemedText type="smallBold">{t('common.edit')}</ThemedText>
-                </Pressable>
-              </Link>
+              <Pressable
+                onPress={() => router.push(`/vehicle/${vehicle.id}/edit`)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+              >
+                <ThemedText type="smallBold" style={styles.editButtonText}>
+                  {t('common.edit')}
+                </ThemedText>
+              </Pressable>
               <Pressable
                 onPress={confirmArchive}
                 accessibilityRole="button"
-                style={[styles.button, styles.archiveButton]}
+                style={({ pressed }) => [styles.archiveButton, pressed && styles.pressed]}
               >
                 <ThemedText type="smallBold" style={styles.archiveText}>
                   {t('vehicles.archive')}
@@ -207,57 +254,111 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: MotorColors.background,
   },
   safeArea: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
+  },
+  scroll: {
+    flex: 1,
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    backgroundColor: 'transparent',
   },
   content: {
     gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
   },
-  headerRow: {
-    flexDirection: 'row',
+  headerIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: Radii.card,
+    backgroundColor: `${MotorColors.onPetroleum}1F`,
     alignItems: 'center',
-    gap: Spacing.two,
+    justifyContent: 'center',
   },
-  badge: {
-    borderRadius: Spacing.one,
+  headerBadge: {
+    borderRadius: Radii.medium,
+    backgroundColor: MotorColors.action,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
   },
-  section: {
-    borderRadius: Spacing.three,
+  headerBadgeText: {
+    color: MotorColors.onPetroleum,
+    fontSize: 12,
+    letterSpacing: 0.5,
+  },
+  headerOdometer: {
+    color: MotorColors.onPetroleum,
+    fontSize: 16,
+    marginTop: Spacing.one,
+  },
+  card: {
+    backgroundColor: MotorColors.surface,
+    borderColor: MotorColors.border,
+    borderWidth: 1,
+    borderRadius: Radii.card,
     padding: Spacing.three,
-    gap: Spacing.two,
+    gap: Spacing.three,
+    ...Shadows.card,
   },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
+  cardHeading: {
+    color: MotorColors.text,
   },
-  infoLabel: {
-    flex: 1,
-  },
-  button: {
-    borderRadius: Spacing.two,
+  primaryButton: {
+    backgroundColor: MotorColors.action,
+    borderRadius: Radii.medium,
     alignItems: 'center',
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
+    minHeight: MinTouchTarget,
   },
-  actions: {
-    gap: Spacing.two,
+  primaryButtonText: {
+    color: MotorColors.surface,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  setActiveButton: {
+    borderRadius: Radii.medium,
+    borderWidth: 1,
+    borderColor: MotorColors.action,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: MinTouchTarget,
+  },
+  setActivePressed: {
+    backgroundColor: `${MotorColors.action}1F`,
+  },
+  setActiveText: {
+    color: MotorColors.action,
+  },
+  editButton: {
+    borderRadius: Radii.medium,
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    backgroundColor: MotorColors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: MinTouchTarget,
+  },
+  editButtonText: {
+    color: MotorColors.text,
   },
   archiveButton: {
+    borderRadius: Radii.medium,
     backgroundColor: MotorColors.errorSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: MinTouchTarget,
   },
   archiveText: {
     color: MotorColors.error,
