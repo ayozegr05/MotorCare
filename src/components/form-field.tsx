@@ -1,8 +1,7 @@
 import { StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { MotorColors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { MotorColors, Radii, Spacing } from '@/constants/theme';
 
 export interface FormFieldProps {
   label: string;
@@ -23,25 +22,21 @@ export function FormField({
   keyboardType,
   multiline,
 }: FormFieldProps) {
-  const theme = useTheme();
-
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold">{label}</ThemedText>
+      <ThemedText type="smallBold" style={styles.label}>
+        {label}
+      </ThemedText>
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={theme.textSecondary}
+        placeholderTextColor={MotorColors.textSecondary}
         keyboardType={keyboardType}
         multiline={multiline}
         style={[
           styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
-            borderColor: error ? MotorColors.error : 'transparent',
-          },
+          { borderColor: error ? MotorColors.error : MotorColors.border },
           multiline && styles.multiline,
         ]}
       />
@@ -58,12 +53,17 @@ const styles = StyleSheet.create({
   container: {
     gap: Spacing.one,
   },
+  label: {
+    color: MotorColors.text,
+  },
   input: {
-    borderRadius: Spacing.two,
+    borderRadius: Radii.medium,
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     fontSize: 16,
+    color: MotorColors.text,
+    backgroundColor: MotorColors.surface,
   },
   multiline: {
     minHeight: 80,
