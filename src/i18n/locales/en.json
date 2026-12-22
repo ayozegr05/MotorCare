@@ -17,7 +17,18 @@
     "addVehicle": "Add vehicle",
     "emptyTitle": "No vehicles yet",
     "emptyDescription": "Add your first car or motorcycle to start tracking oil, maintenance and costs.",
-    "loadError": "Your vehicles could not be loaded."
+    "loadError": "Your vehicles could not be loaded.",
+    "openSettings": "Open settings"
+  },
+  "nav": {
+    "vehicles": "Vehicles",
+    "maintenance": "Maintenance",
+    "more": "More"
+  },
+  "maintenance": {
+    "title": "Maintenance",
+    "comingSoonTitle": "Coming soon",
+    "comingSoonBody": "Maintenance will be available soon."
   },
   "vehicles": {
     "vehicle": "Vehicle",
@@ -77,9 +88,12 @@
     "errorTitle": "Something went wrong"
   },
   "settings": {
+    "title": "Settings",
     "language": "Language",
     "languageSystem": "System default",
     "languageEn": "English",
-    "languageEs": "Español"
+    "languageEs": "Español",
+    "preferences": "Preferences",
+    "preferencesEmpty": "More preferences will be available here soon."
   }
 }

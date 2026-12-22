@@ -109,11 +109,7 @@ export default function VehicleDetailScreen() {
           leading={
             vehicle ? (
               <View style={styles.headerIconWrap}>
-                <VehicleIcon
-                  variant={vehicle.vehicleType}
-                  size={38}
-                  color={MotorColors.onPetroleum}
-                />
+                <VehicleIcon variant={vehicle.vehicleType} size={38} tone="white" />
               </View>
             ) : undefined
           }
