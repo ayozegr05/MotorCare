@@ -14,7 +14,7 @@ jest.mock('@/db/migrations', () => ({
 }));
 
 function fakeDb() {
-  return { closeSync: jest.fn() };
+  return { execSync: jest.fn(), closeSync: jest.fn() };
 }
 
 /** Fresh copy of the module under test, so `database` starts uncached. */
@@ -39,8 +39,13 @@ describe('getDatabase', () => {
     expect(getDatabase()).toBe(db);
     expect(mockOpenDatabaseSync).toHaveBeenCalledTimes(1);
     expect(mockOpenDatabaseSync).toHaveBeenCalledWith('motorcare.db');
+    expect(db.execSync).toHaveBeenCalledTimes(1);
+    expect(db.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
     expect(mockRunMigrations).toHaveBeenCalledTimes(1);
     expect(mockRunMigrations).toHaveBeenCalledWith(db);
+    expect(db.execSync.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRunMigrations.mock.invocationCallOrder[0],
+    );
     expect(db.closeSync).not.toHaveBeenCalled();
   });
 
@@ -54,11 +59,26 @@ describe('getDatabase', () => {
 
     expect(() => getDatabase()).toThrow('migration failed');
     expect(failed.closeSync).toHaveBeenCalledTimes(1);
+    expect(failed.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
 
     // A second failed attempt opens a new connection instead of reusing one.
     expect(() => getDatabase()).toThrow('migration failed');
     expect(mockOpenDatabaseSync).toHaveBeenCalledTimes(2);
     expect(failed.closeSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the connection and skips migrations when enabling foreign keys fails', () => {
+    const failed = fakeDb();
+    failed.execSync.mockImplementation(() => {
+      throw new Error('pragma failed');
+    });
+    mockOpenDatabaseSync.mockReturnValue(failed);
+    const { getDatabase } = importGetDatabase();
+
+    expect(() => getDatabase()).toThrow('pragma failed');
+    expect(failed.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
+    expect(mockRunMigrations).not.toHaveBeenCalled();
+    expect(failed.closeSync).toHaveBeenCalledTimes(1);
   });
 
   it('retries the whole initialization and returns the connection once migrations succeed', () => {
@@ -77,6 +97,8 @@ describe('getDatabase', () => {
 
     expect(getDatabase()).toBe(good);
     expect(mockOpenDatabaseSync).toHaveBeenCalledTimes(2);
+    expect(failed.execSync).toHaveBeenCalledTimes(1);
+    expect(good.execSync).toHaveBeenCalledWith('PRAGMA foreign_keys = ON');
     expect(mockRunMigrations).toHaveBeenCalledTimes(2);
     expect(good.closeSync).not.toHaveBeenCalled();
 
