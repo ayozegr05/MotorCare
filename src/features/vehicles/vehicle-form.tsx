@@ -123,11 +123,7 @@ export function VehicleForm({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <VehicleIcon
-                    variant={vehicleType}
-                    size={30}
-                    color={active ? MotorColors.action : MotorColors.petroleum}
-                  />
+                  <VehicleIcon variant={vehicleType} size={30} />
                   <ThemedText
                     type="smallBold"
                     style={[styles.typeOptionText, active && styles.typeOptionTextSelected]}

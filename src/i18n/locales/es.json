@@ -17,7 +17,18 @@
     "addVehicle": "Añadir vehículo",
     "emptyTitle": "Aún no hay vehículos",
     "emptyDescription": "Añade tu primer coche o moto para empezar a controlar aceite, mantenimiento y gastos.",
-    "loadError": "No se pudieron cargar tus vehículos."
+    "loadError": "No se pudieron cargar tus vehículos.",
+    "openSettings": "Abrir ajustes"
+  },
+  "nav": {
+    "vehicles": "Vehículos",
+    "maintenance": "Mantenimiento",
+    "more": "Más"
+  },
+  "maintenance": {
+    "title": "Mantenimiento",
+    "comingSoonTitle": "Próximamente",
+    "comingSoonBody": "El mantenimiento estará disponible próximamente."
   },
   "vehicles": {
     "vehicle": "Vehículo",
@@ -77,9 +88,12 @@
     "errorTitle": "Algo salió mal"
   },
   "settings": {
+    "title": "Ajustes",
     "language": "Idioma",
     "languageSystem": "Idioma del sistema",
     "languageEn": "English",
-    "languageEs": "Español"
+    "languageEs": "Español",
+    "preferences": "Preferencias",
+    "preferencesEmpty": "Aquí habrá más preferencias próximamente."
   }
 }

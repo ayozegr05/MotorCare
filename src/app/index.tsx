@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LanguageSelector } from '@/components/language-selector';
+import { BottomNavBar } from '@/components/bottom-nav-bar';
+import { DotsIcon } from '@/components/nav-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
@@ -29,91 +30,105 @@ export default function GarageScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.brandBar}>
-          <ThemedText type="smallBold" style={styles.brandWordmark}>
-            MotorCare
-          </ThemedText>
-          <ThemedText type="subtitle" style={styles.brandTitle}>
-            {t('garage.myVehicles')}
-          </ThemedText>
-        </View>
-        {loading ? (
-          <ThemedView style={styles.centered}>
-            <ActivityIndicator color={MotorColors.action} size="large" />
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('states.loading')}
-            </ThemedText>
-          </ThemedView>
-        ) : error ? (
-          <ThemedView style={styles.centered}>
-            <ThemedText type="smallBold">{t('states.errorTitle')}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-              {t('garage.loadError')}
-            </ThemedText>
+          <View style={styles.brandRow}>
+            <View style={styles.brandTexts}>
+              <ThemedText type="smallBold" style={styles.brandWordmark}>
+                MotorCare
+              </ThemedText>
+              <ThemedText type="subtitle" style={styles.brandTitle}>
+                {t('garage.myVehicles')}
+              </ThemedText>
+            </View>
             <Pressable
-              onPress={refresh}
+              onPress={() => router.replace('/settings')}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              accessibilityLabel={t('garage.openSettings')}
+              style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}
             >
-              <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                {t('common.retry')}
-              </ThemedText>
+              <DotsIcon direction="vertical" size={20} color={MotorColors.onPetroleum} />
             </Pressable>
-          </ThemedView>
-        ) : (
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.list}
-            keyboardShouldPersistTaps="handled"
-          >
-            {actionError ? (
-              <ThemedText type="small" style={styles.actionError}>
-                {t('vehicles.setActiveError')}
+          </View>
+        </View>
+        <View style={styles.content}>
+          {loading ? (
+            <ThemedView style={styles.centered}>
+              <ActivityIndicator color={MotorColors.action} size="large" />
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('states.loading')}
               </ThemedText>
-            ) : null}
-            {vehicles.length === 0 ? (
-              <View style={styles.empty}>
-                <View style={styles.emptyIconWrap}>
-                  <VehicleIcon variant="car" size={52} color={MotorColors.petroleum} />
+            </ThemedView>
+          ) : error ? (
+            <ThemedView style={styles.centered}>
+              <ThemedText type="smallBold">{t('states.errorTitle')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
+                {t('garage.loadError')}
+              </ThemedText>
+              <Pressable
+                onPress={refresh}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+              >
+                <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                  {t('common.retry')}
+                </ThemedText>
+              </Pressable>
+            </ThemedView>
+          ) : (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.list}
+              keyboardShouldPersistTaps="handled"
+            >
+              {actionError ? (
+                <ThemedText type="small" style={styles.actionError}>
+                  {t('vehicles.setActiveError')}
+                </ThemedText>
+              ) : null}
+              {vehicles.length === 0 ? (
+                <View style={styles.empty}>
+                  <View style={styles.emptyIconWrap}>
+                    <VehicleIcon variant="car" size={52} />
+                  </View>
+                  <ThemedText type="default" style={styles.emptyTitle}>
+                    {t('garage.emptyTitle')}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
+                    {t('garage.emptyDescription')}
+                  </ThemedText>
+                  <Link href="/vehicle/new" asChild>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                    >
+                      <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                        {t('garage.addVehicle')}
+                      </ThemedText>
+                    </Pressable>
+                  </Link>
                 </View>
-                <ThemedText type="default" style={styles.emptyTitle}>
-                  {t('garage.emptyTitle')}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-                  {t('garage.emptyDescription')}
-                </ThemedText>
-                <Link href="/vehicle/new" asChild>
-                  <Pressable
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-                  >
-                    <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                      {t('garage.addVehicle')}
-                    </ThemedText>
-                  </Pressable>
-                </Link>
-              </View>
-            ) : (
-              vehicles.map((vehicle) => (
-                <VehicleCard
-                  key={vehicle.id}
-                  vehicle={vehicle}
-                  active={vehicle.id === activeVehicleId}
-                  onPress={() => router.push(`/vehicle/${vehicle.id}`)}
-                  onSetActive={() => setActive(vehicle.id)}
-                />
-              ))
-            )}
-            <LanguageSelector />
-          </ScrollView>
-        )}
-        <Pressable
-          onPress={() => router.push('/vehicle/new')}
-          accessibilityRole="button"
-          accessibilityLabel={t('garage.addVehicle')}
-          style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
-        >
-          <ThemedText style={styles.fabIcon}>+</ThemedText>
-        </Pressable>
+              ) : (
+                vehicles.map((vehicle) => (
+                  <VehicleCard
+                    key={vehicle.id}
+                    vehicle={vehicle}
+                    active={vehicle.id === activeVehicleId}
+                    onPress={() => router.push(`/vehicle/${vehicle.id}`)}
+                    onSetActive={() => setActive(vehicle.id)}
+                  />
+                ))
+              )}
+            </ScrollView>
+          )}
+          <Pressable
+            onPress={() => router.push('/vehicle/new')}
+            accessibilityRole="button"
+            accessibilityLabel={t('garage.addVehicle')}
+            style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+          >
+            <ThemedText style={styles.fabIcon}>+</ThemedText>
+          </Pressable>
+        </View>
+        <BottomNavBar active="vehicles" />
       </SafeAreaView>
     </ThemedView>
   );
@@ -135,7 +150,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
     paddingBottom: Spacing.four,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  brandTexts: {
+    flex: 1,
     gap: Spacing.one,
+  },
+  menuButton: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -12,
+  },
+  content: {
+    flex: 1,
   },
   brandWordmark: {
     color: MotorColors.onPetroleum,
