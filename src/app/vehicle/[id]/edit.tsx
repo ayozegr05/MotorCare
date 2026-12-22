@@ -3,9 +3,10 @@ import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
 import { updateVehicle } from '@/features/vehicles/repository';
 import { kmToDistance } from '@/features/vehicles/units';
@@ -39,11 +40,13 @@ export default function EditVehicleScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: t('vehicles.editTitle') }} />
-      <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
+      {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+        <ScreenHeader title={t('vehicles.editTitle')} onBack={router.back} />
         {loading ? (
           <ThemedView style={styles.centered}>
-            <ActivityIndicator />
+            <ActivityIndicator color={MotorColors.action} size="large" />
             <ThemedText type="small" themeColor="textSecondary">
               {t('states.loading')}
             </ThemedText>
@@ -74,17 +77,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: MotorColors.background,
   },
   safeArea: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
   },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.three,
+    backgroundColor: 'transparent',
   },
 });

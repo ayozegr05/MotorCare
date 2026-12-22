@@ -3,8 +3,9 @@ import { Alert, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScreenHeader } from '@/components/screen-header';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, MotorColors } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
 import { ensureActiveVehicleId } from '@/features/vehicles/active-vehicle';
 import { createVehicle } from '@/features/vehicles/repository';
@@ -15,8 +16,10 @@ export default function NewVehicleScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: t('vehicles.createTitle') }} />
-      <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
+      {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+        <ScreenHeader title={t('vehicles.createTitle')} onBack={router.back} />
         <VehicleForm
           submitLabel={t('common.save')}
           onSubmit={async (data) => {
@@ -45,11 +48,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: MotorColors.background,
   },
   safeArea: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.three,
   },
 });

@@ -21,6 +21,7 @@
   },
   "vehicles": {
     "vehicle": "Vehículo",
+    "sectionFuelDistance": "Combustible y distancia",
     "type": "Tipo de vehículo",
     "car": "Coche",
     "motorcycle": "Moto",

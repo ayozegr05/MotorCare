@@ -1,8 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { MotorColors, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { MinTouchTarget, MotorColors, Radii, Spacing } from '@/constants/theme';
 
 export interface OptionRowProps<T extends string> {
   label: string;
@@ -19,11 +18,11 @@ export function OptionRow<T extends string>({
   onSelect,
   error,
 }: OptionRowProps<T>) {
-  const theme = useTheme();
-
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold">{label}</ThemedText>
+      <ThemedText type="smallBold" style={styles.label}>
+        {label}
+      </ThemedText>
       <View style={styles.options}>
         {options.map((option) => {
           const active = option.value === selected;
@@ -33,14 +32,18 @@ export function OptionRow<T extends string>({
               onPress={() => onSelect(option.value)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              style={[
+              style={({ pressed }) => [
                 styles.option,
-                {
-                  backgroundColor: active ? theme.backgroundSelected : theme.backgroundElement,
-                },
+                active && styles.optionSelected,
+                pressed && styles.pressed,
               ]}
             >
-              <ThemedText type="small">{option.label}</ThemedText>
+              <ThemedText
+                type="smallBold"
+                style={[styles.optionText, active && styles.optionTextSelected]}
+              >
+                {option.label}
+              </ThemedText>
             </Pressable>
           );
         })}
@@ -56,7 +59,10 @@ export function OptionRow<T extends string>({
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.one,
+    gap: Spacing.two,
+  },
+  label: {
+    color: MotorColors.text,
   },
   options: {
     flexDirection: 'row',
@@ -64,9 +70,26 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   option: {
-    borderRadius: Spacing.two,
+    borderRadius: Radii.medium,
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    backgroundColor: MotorColors.surface,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+  },
+  optionSelected: {
+    borderColor: MotorColors.action,
+    backgroundColor: `${MotorColors.action}1F`,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  optionText: {
+    color: MotorColors.text,
+  },
+  optionTextSelected: {
+    color: MotorColors.action,
   },
   errorText: {
     color: MotorColors.error,
