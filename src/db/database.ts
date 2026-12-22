@@ -18,6 +18,7 @@ export function getDatabase(): SQLite.SQLiteDatabase {
   if (!database) {
     const opened = SQLite.openDatabaseSync(DATABASE_NAME);
     try {
+      opened.execSync('PRAGMA foreign_keys = ON');
       runMigrations(opened);
     } catch (error) {
       opened.closeSync();

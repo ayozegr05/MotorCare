@@ -1,0 +1,92 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+
+interface TestStatement {
+  run(...params: unknown[]): { lastInsertRowid: number | bigint };
+  get(...params: unknown[]): Record<string, unknown> | undefined;
+}
+
+interface TestDatabase {
+  close(): void;
+  exec(sql: string): void;
+  prepare(sql: string): TestStatement;
+}
+
+// Node 24 provides node:sqlite, used by CI. The project's Expo TypeScript
+// config does not include Node's built-in module declarations.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- load the Node 24 test-only SQLite engine
+const { DatabaseSync } = require('node:sqlite') as {
+  DatabaseSync: new (
+    path: string,
+    options: { enableForeignKeyConstraints: boolean },
+  ) => TestDatabase;
+};
+
+const mockOpenDatabaseSync = jest.fn();
+
+jest.mock('expo-sqlite', () => ({
+  openDatabaseSync: (name: string) => mockOpenDatabaseSync(name),
+}));
+
+let nativeDatabase: TestDatabase | null = null;
+
+afterEach(() => {
+  nativeDatabase?.close();
+  nativeDatabase = null;
+  mockOpenDatabaseSync.mockReset();
+});
+
+describe('database foreign key enforcement', () => {
+  it('rejects orphan maintenance records and cascades physical vehicle deletes', () => {
+    mockOpenDatabaseSync.mockImplementation(() => {
+      nativeDatabase = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+      return {
+        execSync: (sql: string) => nativeDatabase?.exec(sql),
+        getFirstSync: <T>(sql: string) =>
+          (nativeDatabase?.prepare(sql).get() as T | undefined) ?? null,
+        closeSync: () => nativeDatabase?.close(),
+      };
+    });
+    // Load the app connection module after installing the SQLite test factory.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- isolates the mocked Expo connection
+    const { getDatabase } = require('@/db/database') as typeof import('@/db/database');
+
+    getDatabase();
+    const db = nativeDatabase;
+    if (!db) throw new Error('Expected the in-memory SQLite connection to open');
+
+    expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+
+    const insertMaintenance = db.prepare(`
+      INSERT INTO maintenance_records (
+        vehicle_id, category, performed_at, created_at, updated_at
+      ) VALUES (?, 'oil', '2026-12-22', '2026-12-22', '2026-12-22')
+    `);
+    expect(() => insertMaintenance.run(999)).toThrow(/FOREIGN KEY constraint failed/);
+
+    const vehicle = db
+      .prepare(
+        `
+      INSERT INTO vehicles (
+        vehicle_type, make, model, year, engine, fuel_type, odometer_km,
+        created_at, updated_at
+      ) VALUES ('car', 'Test', 'Vehicle', 2020, '1.0', 'petrol', 1000, '2026-12-22', '2026-12-22')
+    `,
+      )
+      .run();
+    const vehicleId = Number(vehicle.lastInsertRowid);
+    insertMaintenance.run(vehicleId);
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM maintenance_records WHERE vehicle_id = ?')
+        .get(vehicleId),
+    ).toEqual({ count: 1 });
+
+    db.prepare('DELETE FROM vehicles WHERE id = ?').run(vehicleId);
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM maintenance_records WHERE vehicle_id = ?')
+        .get(vehicleId),
+    ).toEqual({ count: 0 });
+  });
+});

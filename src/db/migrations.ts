@@ -56,6 +56,30 @@ export const migrations: Migration[] = [
       'CREATE INDEX idx_vehicles_archived_at ON vehicles (archived_at)',
     ],
   },
+  {
+    id: 2,
+    name: 'create_maintenance_records',
+    statements: [
+      `CREATE TABLE maintenance_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+        category TEXT NOT NULL CHECK (
+          category IN ('oil', 'brakes', 'tires', 'parts', 'inspection', 'other')
+        ),
+        performed_at TEXT NOT NULL,
+        odometer_km REAL CHECK (odometer_km IS NULL OR odometer_km >= 0),
+        cost REAL CHECK (cost IS NULL OR cost >= 0),
+        provider TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_maintenance_records_vehicle_id
+        ON maintenance_records (vehicle_id)`,
+      `CREATE INDEX idx_maintenance_records_performed_at
+        ON maintenance_records (performed_at)`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {
