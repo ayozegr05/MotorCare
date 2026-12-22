@@ -13,6 +13,7 @@
   },
   "garage": {
     "title": "Garage",
+    "myVehicles": "My vehicles",
     "addVehicle": "Add vehicle",
     "emptyTitle": "No vehicles yet",
     "emptyDescription": "Add your first car or motorcycle to start tracking oil, maintenance and costs.",
