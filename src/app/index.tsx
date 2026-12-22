@@ -1,40 +1,44 @@
 import { Link, Stack, router } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LanguageSelector } from '@/components/language-selector';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
+import { VehicleIcon } from '@/components/vehicle-icon';
+import {
+  MaxContentWidth,
+  MinTouchTarget,
+  MotorColors,
+  Radii,
+  Shadows,
+  Spacing,
+} from '@/constants/theme';
 import { VehicleCard } from '@/features/vehicles/vehicle-card';
 import { useGarage } from '@/features/vehicles/use-vehicles';
-import { useTheme } from '@/hooks/use-theme';
 
 export default function GarageScreen() {
   const { t } = useTranslation();
-  const theme = useTheme();
   const { vehicles, activeVehicleId, loading, error, actionError, refresh, setActive } =
     useGarage();
 
-  const addButton = (
-    <Link href="/vehicle/new" asChild>
-      <Pressable
-        accessibilityRole="button"
-        style={[styles.addButton, { backgroundColor: theme.backgroundSelected }]}
-      >
-        <ThemedText type="smallBold">{t('garage.addVehicle')}</ThemedText>
-      </Pressable>
-    </Link>
-  );
-
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen options={{ title: t('garage.title') }} />
-      <SafeAreaView style={styles.safeArea} edges={['bottom', 'left', 'right']}>
+      {/* In-screen petroleum brand header per docs/DESIGN.md; stack header off. */}
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.brandBar}>
+          <ThemedText type="smallBold" style={styles.brandWordmark}>
+            MotorCare
+          </ThemedText>
+          <ThemedText type="subtitle" style={styles.brandTitle}>
+            {t('garage.myVehicles')}
+          </ThemedText>
+        </View>
         {loading ? (
           <ThemedView style={styles.centered}>
-            <ActivityIndicator />
+            <ActivityIndicator color={MotorColors.action} size="large" />
             <ThemedText type="small" themeColor="textSecondary">
               {t('states.loading')}
             </ThemedText>
@@ -48,27 +52,46 @@ export default function GarageScreen() {
             <Pressable
               onPress={refresh}
               accessibilityRole="button"
-              style={[styles.retryButton, { backgroundColor: theme.backgroundSelected }]}
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
             >
-              <ThemedText type="smallBold">{t('common.retry')}</ThemedText>
+              <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                {t('common.retry')}
+              </ThemedText>
             </Pressable>
           </ThemedView>
         ) : (
-          <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+          >
             {actionError ? (
               <ThemedText type="small" style={styles.actionError}>
                 {t('vehicles.setActiveError')}
               </ThemedText>
             ) : null}
             {vehicles.length === 0 ? (
-              <ThemedView style={styles.empty}>
-                <ThemedText type="subtitle" style={styles.centeredText}>
+              <View style={styles.empty}>
+                <View style={styles.emptyIconWrap}>
+                  <VehicleIcon variant="car" size={52} color={MotorColors.petroleum} />
+                </View>
+                <ThemedText type="default" style={styles.emptyTitle}>
                   {t('garage.emptyTitle')}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
                   {t('garage.emptyDescription')}
                 </ThemedText>
-              </ThemedView>
+                <Link href="/vehicle/new" asChild>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                  >
+                    <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                      {t('garage.addVehicle')}
+                    </ThemedText>
+                  </Pressable>
+                </Link>
+              </View>
             ) : (
               vehicles.map((vehicle) => (
                 <VehicleCard
@@ -80,10 +103,17 @@ export default function GarageScreen() {
                 />
               ))
             )}
-            {addButton}
             <LanguageSelector />
           </ScrollView>
         )}
+        <Pressable
+          onPress={() => router.push('/vehicle/new')}
+          accessibilityRole="button"
+          accessibilityLabel={t('garage.addVehicle')}
+          style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+        >
+          <ThemedText style={styles.fabIcon}>+</ThemedText>
+        </Pressable>
       </SafeAreaView>
     </ThemedView>
   );
@@ -93,13 +123,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: 'center',
+    backgroundColor: MotorColors.background,
   },
   safeArea: {
     flex: 1,
     width: '100%',
     maxWidth: MaxContentWidth,
+  },
+  brandBar: {
+    backgroundColor: MotorColors.petroleum,
     paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.four,
+    gap: Spacing.one,
+  },
+  brandWordmark: {
+    color: MotorColors.onPetroleum,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    fontSize: 13,
+  },
+  brandTitle: {
+    color: MotorColors.onPetroleum,
+    fontSize: 28,
+    lineHeight: 34,
+  },
+  scroll: {
+    flex: 1,
   },
   centered: {
     flex: 1,
@@ -107,18 +157,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.three,
     paddingHorizontal: Spacing.four,
+    backgroundColor: 'transparent',
   },
   centeredText: {
     textAlign: 'center',
   },
-  retryButton: {
-    borderRadius: Spacing.two,
+  primaryButton: {
+    backgroundColor: MotorColors.action,
+    borderRadius: Radii.medium,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
+    minHeight: MinTouchTarget,
+  },
+  primaryButtonText: {
+    color: MotorColors.surface,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   list: {
     gap: Spacing.three,
-    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.six,
   },
   empty: {
     alignItems: 'center',
@@ -126,10 +188,39 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.six,
     paddingHorizontal: Spacing.four,
   },
-  addButton: {
-    borderRadius: Spacing.three,
+  emptyIconWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: `${MotorColors.petroleum}14`,
     alignItems: 'center',
-    paddingVertical: Spacing.three,
+    justifyContent: 'center',
+    marginBottom: Spacing.two,
+  },
+  emptyTitle: {
+    fontWeight: 700,
+    color: MotorColors.text,
+    textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    right: Spacing.four,
+    bottom: Spacing.four,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: MotorColors.action,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.card,
+    shadowOpacity: 0.2,
+    elevation: 4,
+  },
+  fabIcon: {
+    color: MotorColors.surface,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: 600,
   },
   actionError: {
     color: MotorColors.error,

@@ -13,6 +13,7 @@
   },
   "garage": {
     "title": "Garaje",
+    "myVehicles": "Mis vehículos",
     "addVehicle": "Añadir vehículo",
     "emptyTitle": "Aún no hay vehículos",
     "emptyDescription": "Añade tu primer coche o moto para empezar a controlar aceite, mantenimiento y gastos.",
