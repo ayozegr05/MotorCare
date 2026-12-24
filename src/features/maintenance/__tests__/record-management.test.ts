@@ -69,6 +69,7 @@ const record: MaintenanceRecord = {
   cost: 89.9,
   provider: 'Taller Norte',
   notes: 'Cambio 5W-30',
+  oil: null,
   createdAt: '2026-01-15T10:00:00.000Z',
   updatedAt: '2026-01-15T10:00:00.000Z',
 };
@@ -98,6 +99,9 @@ function fakeDb(opts: { vehicleRow?: unknown; recordRow?: unknown; recordRows?: 
         return (opts.recordRow === undefined ? recordRow : opts.recordRow) as never;
       }
       return (opts.vehicleRow === undefined ? vehicleRow : opts.vehicleRow) as never;
+    },
+    withTransactionSync(task) {
+      task();
     },
   };
   return { db, calls };
@@ -164,6 +168,9 @@ describe('maintenanceRecordToFormValues', () => {
       cost: '89.9',
       provider: 'Taller Norte',
       notes: 'Cambio 5W-30',
+      oilType: '',
+      oilFilter: '',
+      oilLiters: '',
     });
   });
 
@@ -173,6 +180,19 @@ describe('maintenanceRecordToFormValues', () => {
     const values = maintenanceRecordToFormValues(miRecord, 'mi');
 
     expect(values.odometer).toBe('100');
+  });
+
+  it('pre-fills oil details when the record has them', () => {
+    const oilRecord = {
+      ...record,
+      oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', liters: 4.5 },
+    };
+
+    const values = maintenanceRecordToFormValues(oilRecord, 'km');
+
+    expect(values.oilType).toBe('5W-30');
+    expect(values.oilFilter).toBe('Bosch P7157');
+    expect(values.oilLiters).toBe('4.5');
   });
 
   it('maps nullable fields to empty strings', () => {

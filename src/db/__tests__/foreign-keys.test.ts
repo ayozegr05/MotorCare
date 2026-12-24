@@ -55,7 +55,7 @@ describe('database foreign key enforcement', () => {
     if (!db) throw new Error('Expected the in-memory SQLite connection to open');
 
     expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 });
 
     const insertMaintenance = db.prepare(`
       INSERT INTO maintenance_records (
@@ -75,13 +75,34 @@ describe('database foreign key enforcement', () => {
       )
       .run();
     const vehicleId = Number(vehicle.lastInsertRowid);
-    insertMaintenance.run(vehicleId);
+    const maintenance = insertMaintenance.run(vehicleId);
+    const recordId = Number(maintenance.lastInsertRowid);
     expect(
       db
         .prepare('SELECT COUNT(*) AS count FROM maintenance_records WHERE vehicle_id = ?')
         .get(vehicleId),
     ).toEqual({ count: 1 });
 
+    // Oil details are bound to the record: deleting the record cascades.
+    db.prepare(
+      `INSERT INTO maintenance_oil_details (record_id, oil_type, oil_filter, liters)
+       VALUES (?, '5W-30', 'Bosch P7157', 4.5)`,
+    ).run(recordId);
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM maintenance_oil_details WHERE record_id = ?')
+        .get(recordId),
+    ).toEqual({ count: 1 });
+
+    db.prepare('DELETE FROM maintenance_records WHERE id = ?').run(recordId);
+    expect(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM maintenance_oil_details WHERE record_id = ?')
+        .get(recordId),
+    ).toEqual({ count: 0 });
+
+    // And deleting the vehicle still cascades to its maintenance records.
+    insertMaintenance.run(vehicleId);
     db.prepare('DELETE FROM vehicles WHERE id = ?').run(vehicleId);
     expect(
       db

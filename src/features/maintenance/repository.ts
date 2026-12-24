@@ -6,7 +6,11 @@
  * are bound parameters; nothing user-supplied is interpolated into SQL.
  */
 
-import type { MaintenanceRecord, NewMaintenanceRecord } from '@/features/maintenance/types';
+import type {
+  MaintenanceRecord,
+  NewMaintenanceRecord,
+  OilDetails,
+} from '@/features/maintenance/types';
 
 type BindValue = string | number | null;
 
@@ -15,6 +19,7 @@ export interface MaintenanceDatabase {
   runSync(sql: string, params: BindValue[]): { lastInsertRowId: number };
   getAllSync<T>(sql: string, params: BindValue[]): T[];
   getFirstSync<T>(sql: string, params: BindValue[]): T | null;
+  withTransactionSync(task: () => void): void;
 }
 
 interface MaintenanceRow {
@@ -28,12 +33,24 @@ interface MaintenanceRow {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** Joined from maintenance_oil_details; null when the record has none. */
+  oil_type: string | null;
+  oil_filter: string | null;
+  liters: number | null;
 }
 
 const COLUMNS = `id, vehicle_id, category, performed_at, odometer_km, cost,
-  provider, notes, created_at, updated_at`;
+  provider, notes, created_at, updated_at,
+  d.oil_type, d.oil_filter, d.liters`;
 
 function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
+  const oil: OilDetails | null =
+    row.category === 'oil' &&
+    ((row.oil_type ?? null) !== null ||
+      (row.oil_filter ?? null) !== null ||
+      (row.liters ?? null) !== null)
+      ? { oilType: row.oil_type, oilFilter: row.oil_filter, liters: row.liters }
+      : null;
   return {
     id: row.id,
     vehicleId: row.vehicle_id,
@@ -43,9 +60,40 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
     cost: row.cost,
     provider: row.provider,
     notes: row.notes,
+    oil,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/**
+ * Detail rows are only written when at least one oil field has a value — an
+ * all-null oil object means "no oil data" and leaves the table untouched.
+ */
+function hasOilData(oil: OilDetails | null | undefined): oil is OilDetails {
+  return !!oil && (oil.oilType !== null || oil.oilFilter !== null || oil.liters !== null);
+}
+
+/**
+ * Replaces the record's oil details with exactly `oil` (empty clears them).
+ * Oil data is only stored for `oil` records — the persistence layer itself
+ * enforces the invariant instead of trusting callers: a non-oil category
+ * always clears the detail row and never writes one.
+ */
+function writeOilDetails(
+  db: MaintenanceDatabase,
+  recordId: number,
+  category: MaintenanceRecord['category'],
+  oil: OilDetails | null | undefined,
+): void {
+  db.runSync('DELETE FROM maintenance_oil_details WHERE record_id = ?', [recordId]);
+  if (category === 'oil' && hasOilData(oil)) {
+    db.runSync(
+      `INSERT INTO maintenance_oil_details (record_id, oil_type, oil_filter, liters)
+       VALUES (?, ?, ?, ?)`,
+      [recordId, oil.oilType, oil.oilFilter, oil.liters],
+    );
+  }
 }
 
 /** Records of one vehicle, most recent maintenance first. */
@@ -56,6 +104,7 @@ export function listMaintenanceRecordsForVehicle(
   return db
     .getAllSync<MaintenanceRow>(
       `SELECT ${COLUMNS} FROM maintenance_records
+       LEFT JOIN maintenance_oil_details d ON d.record_id = id
        WHERE vehicle_id = ?
        ORDER BY performed_at DESC, id DESC`,
       [vehicleId],
@@ -68,7 +117,9 @@ export function getMaintenanceRecordById(
   id: number,
 ): MaintenanceRecord | null {
   const row = db.getFirstSync<MaintenanceRow>(
-    `SELECT ${COLUMNS} FROM maintenance_records WHERE id = ?`,
+    `SELECT ${COLUMNS} FROM maintenance_records
+     LEFT JOIN maintenance_oil_details d ON d.record_id = id
+     WHERE id = ?`,
     [id],
   );
   return row ? rowToRecord(row) : null;
@@ -79,24 +130,30 @@ export function createMaintenanceRecord(
   record: NewMaintenanceRecord,
   now: string = new Date().toISOString(),
 ): MaintenanceRecord {
-  const result = db.runSync(
-    `INSERT INTO maintenance_records (
-      vehicle_id, category, performed_at, odometer_km, cost,
-      provider, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      record.vehicleId,
-      record.category,
-      record.performedAt,
-      record.odometerKm,
-      record.cost,
-      record.provider,
-      record.notes,
-      now,
-      now,
-    ],
-  );
-  const created = getMaintenanceRecordById(db, result.lastInsertRowId);
+  // Record + oil details commit together: a detail failure rolls the
+  // main INSERT back too, and the original error propagates to callers.
+  let created: MaintenanceRecord | null = null;
+  db.withTransactionSync(() => {
+    const result = db.runSync(
+      `INSERT INTO maintenance_records (
+        vehicle_id, category, performed_at, odometer_km, cost,
+        provider, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        record.vehicleId,
+        record.category,
+        record.performedAt,
+        record.odometerKm,
+        record.cost,
+        record.provider,
+        record.notes,
+        now,
+        now,
+      ],
+    );
+    writeOilDetails(db, result.lastInsertRowId, record.category, record.oil);
+    created = getMaintenanceRecordById(db, result.lastInsertRowId);
+  });
   if (!created) {
     throw new Error('Maintenance record insert did not return a row');
   }
@@ -114,23 +171,30 @@ export function updateMaintenanceRecord(
   record: Omit<NewMaintenanceRecord, 'vehicleId'>,
   now: string = new Date().toISOString(),
 ): MaintenanceRecord | null {
-  db.runSync(
-    `UPDATE maintenance_records SET
-      category = ?, performed_at = ?, odometer_km = ?, cost = ?,
-      provider = ?, notes = ?, updated_at = ?
-    WHERE id = ?`,
-    [
-      record.category,
-      record.performedAt,
-      record.odometerKm,
-      record.cost,
-      record.provider,
-      record.notes,
-      now,
-      id,
-    ],
-  );
-  return getMaintenanceRecordById(db, id);
+  // UPDATE + detail DELETE/INSERT are one transaction: any detail failure
+  // leaves the record and its previous detail exactly as they were.
+  let updated: MaintenanceRecord | null = null;
+  db.withTransactionSync(() => {
+    db.runSync(
+      `UPDATE maintenance_records SET
+        category = ?, performed_at = ?, odometer_km = ?, cost = ?,
+        provider = ?, notes = ?, updated_at = ?
+      WHERE id = ?`,
+      [
+        record.category,
+        record.performedAt,
+        record.odometerKm,
+        record.cost,
+        record.provider,
+        record.notes,
+        now,
+        id,
+      ],
+    );
+    writeOilDetails(db, id, record.category, record.oil);
+    updated = getMaintenanceRecordById(db, id);
+  });
+  return updated;
 }
 
 /** Hard delete: maintenance entries are disposable history, not archived. */

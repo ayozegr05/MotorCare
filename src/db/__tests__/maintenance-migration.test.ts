@@ -56,8 +56,9 @@ describe('maintenance_records migration (id 2)', () => {
 
     applyMigrations(db, migrations);
 
-    expect(calls.indexOf('PRAGMA user_version = 2')).toBeGreaterThan(calls.lastIndexOf('BEGIN'));
-    expect(calls.lastIndexOf('COMMIT')).toBeGreaterThan(calls.indexOf('PRAGMA user_version = 2'));
+    const pragma = calls.indexOf('PRAGMA user_version = 2');
+    expect(pragma).toBeGreaterThan(calls.lastIndexOf('BEGIN', pragma - 1));
+    expect(calls.indexOf('COMMIT', pragma)).toBeGreaterThan(pragma);
   });
 
   it('rolls back migration 2 when a statement fails, leaving version 1 applied', () => {

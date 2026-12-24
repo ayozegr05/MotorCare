@@ -77,6 +77,9 @@ function fakeDb(opts: { vehicleRow?: unknown; recordRows?: unknown[] } = {}) {
       }
       return (opts.vehicleRow === undefined ? vehicleRow : opts.vehicleRow) as never;
     },
+    withTransactionSync(task) {
+      task();
+    },
   };
   return { db, calls };
 }

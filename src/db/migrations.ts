@@ -80,6 +80,19 @@ export const migrations: Migration[] = [
         ON maintenance_records (performed_at)`,
     ],
   },
+  {
+    id: 3,
+    name: 'create_maintenance_oil_details',
+    statements: [
+      `CREATE TABLE maintenance_oil_details (
+        record_id INTEGER PRIMARY KEY REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        oil_type TEXT,
+        oil_filter TEXT,
+        liters REAL CHECK (liters IS NULL OR liters >= 0)
+      )`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {
