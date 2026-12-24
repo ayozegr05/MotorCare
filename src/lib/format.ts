@@ -12,6 +12,22 @@ export function formatDate(date: Date, language: AppLanguage): string {
   return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(date);
 }
 
+/**
+ * Formats an ISO-8601 calendar date (`YYYY-MM-DD`) for display.
+ *
+ * Calendar dates carry no instant: rendering them in the local timezone
+ * would shift the day for devices behind UTC (e.g. America/Los_Angeles
+ * shows 2026-01-15 as Jan 14). The components are interpreted and rendered
+ * in UTC so the stored day is always the displayed day.
+ */
+export function formatCalendarDate(isoDate: string, language: AppLanguage): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    utcDate,
+  );
+}
+
 export function formatNumber(
   value: number,
   language: AppLanguage,

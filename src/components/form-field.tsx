@@ -11,6 +11,7 @@ export interface FormFieldProps {
   placeholder?: string;
   keyboardType?: KeyboardTypeOptions;
   multiline?: boolean;
+  maxLength?: number;
 }
 
 export function FormField({
@@ -21,6 +22,7 @@ export function FormField({
   placeholder,
   keyboardType,
   multiline,
+  maxLength,
 }: FormFieldProps) {
   return (
     <View style={styles.container}>
@@ -34,6 +36,8 @@ export function FormField({
         placeholderTextColor={MotorColors.textSecondary}
         keyboardType={keyboardType}
         multiline={multiline}
+        maxLength={maxLength}
+        accessibilityLabel={label}
         style={[
           styles.input,
           { borderColor: error ? MotorColors.error : MotorColors.border },

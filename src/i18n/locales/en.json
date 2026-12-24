@@ -27,8 +27,30 @@
   },
   "maintenance": {
     "title": "Maintenance",
-    "comingSoonTitle": "Coming soon",
-    "comingSoonBody": "Maintenance will be available soon."
+    "newTitle": "Log maintenance",
+    "addRecord": "Log maintenance",
+    "emptyTitle": "No maintenance yet",
+    "emptyBody": "Log oil changes, brakes, tires and more for this vehicle.",
+    "noActiveTitle": "No active vehicle",
+    "noActiveBody": "Choose an active vehicle in the garage to see and log its maintenance.",
+    "goToGarage": "Go to garage",
+    "loadError": "Maintenance records could not be loaded.",
+    "saveError": "The maintenance record could not be saved. Please try again.",
+    "category": "Category",
+    "date": "Date",
+    "odometer": "Odometer ({{unit}})",
+    "cost": "Cost",
+    "provider": "Provider / workshop",
+    "notes": "Notes",
+    "sectionDetails": "Details (optional)",
+    "categories": {
+      "oil": "Oil",
+      "brakes": "Brakes",
+      "tires": "Tires",
+      "parts": "Parts",
+      "inspection": "Inspection",
+      "other": "Other"
+    }
   },
   "vehicles": {
     "vehicle": "Vehicle",
@@ -81,7 +103,10 @@
     "invalidFuelType": "Select a fuel type",
     "invalidDistanceUnit": "Select a distance unit",
     "invalidYear": "Enter a valid year",
-    "invalidOdometer": "Enter a valid, non-negative odometer"
+    "invalidOdometer": "Enter a valid, non-negative odometer",
+    "invalidCategory": "Select a category",
+    "invalidDate": "Enter a valid date (YYYY-MM-DD)",
+    "invalidCost": "Enter a valid, non-negative cost"
   },
   "states": {
     "loading": "Loading…",
