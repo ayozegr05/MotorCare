@@ -108,7 +108,12 @@ export default function MaintenanceScreen() {
                 </View>
               ) : (
                 records.map((record) => (
-                  <MaintenanceRecordCard key={record.id} record={record} vehicle={vehicle} />
+                  <MaintenanceRecordCard
+                    key={record.id}
+                    record={record}
+                    vehicle={vehicle}
+                    onPress={() => router.push(`/maintenance/${record.id}`)}
+                  />
                 ))
               )}
             </ScrollView>

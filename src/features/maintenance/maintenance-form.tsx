@@ -19,6 +19,14 @@ export interface MaintenanceFormProps {
   vehicleId: number;
   /** Vehicle's preferred unit — odometer is entered in it, stored as km. */
   distanceUnit: DistanceUnit;
+  /** Pre-filled values for the edit flow; strings as the user sees them. */
+  initial?: Partial<MaintenanceFormValues>;
+  /**
+   * Canonical odometer already stored for the record being edited. When the
+   * user never edits the odometer text, this exact value is kept instead of
+   * re-parsing the (rounded) display text.
+   */
+  canonicalOdometerKm?: number | null;
   submitLabel: string;
   onSubmit: (record: NewMaintenanceRecord) => void | Promise<void>;
 }
@@ -35,13 +43,16 @@ const DEFAULTS: MaintenanceFormValues = {
 export function MaintenanceForm({
   vehicleId,
   distanceUnit,
+  initial,
+  canonicalOdometerKm,
   submitLabel,
   onSubmit,
 }: MaintenanceFormProps) {
   const { t } = useTranslation();
-  const [values, setValues] = useState<MaintenanceFormValues>({ ...DEFAULTS });
+  const [values, setValues] = useState<MaintenanceFormValues>({ ...DEFAULTS, ...initial });
   const [errors, setErrors] = useState<Partial<Record<MaintenanceField, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [odometerEdited, setOdometerEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const set = <K extends keyof MaintenanceFormValues>(key: K, value: MaintenanceFormValues[K]) => {
@@ -55,7 +66,10 @@ export function MaintenanceForm({
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await submitMaintenanceForm(values, vehicleId, distanceUnit, onSubmit);
+      const result = await submitMaintenanceForm(values, vehicleId, distanceUnit, onSubmit, {
+        edited: odometerEdited,
+        originalKm: canonicalOdometerKm ?? null,
+      });
       if (result.ok) {
         setErrors({});
       } else if ('fieldErrors' in result && result.fieldErrors) {
@@ -115,7 +129,10 @@ export function MaintenanceForm({
             unit: t(distanceUnit === 'km' ? 'units.kilometer' : 'units.mile'),
           })}
           value={values.odometer}
-          onChangeText={(v) => set('odometer', v)}
+          onChangeText={(v) => {
+            set('odometer', v);
+            setOdometerEdited(true);
+          }}
           keyboardType="decimal-pad"
           error={errorFor('odometer')}
         />
