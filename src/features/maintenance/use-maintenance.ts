@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react';
 
 import { getDatabase } from '@/db/database';
 import {
+  getMaintenanceRecordById,
   listMaintenanceRecordsForVehicle,
   type MaintenanceDatabase,
 } from '@/features/maintenance/repository';
@@ -67,6 +68,67 @@ export function useMaintenanceRecords() {
       setState((s) => ({ ...s, loading: false }));
     }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  return { ...state, refresh };
+}
+
+export interface MaintenanceRecordData {
+  /** Active vehicle the record must belong to; null when none is selected. */
+  vehicle: Vehicle | null;
+  /** The requested record; null when missing or owned by another vehicle. */
+  record: MaintenanceRecord | null;
+}
+
+/**
+ * Loads one record scoped to the active vehicle. A record that does not exist
+ * or belongs to a different vehicle surfaces as `record: null` — the screen
+ * shows an honest not-found state and never exposes another vehicle's data.
+ * Storage/database failures propagate so the screen can show error + retry.
+ */
+export async function loadMaintenanceRecordData(
+  db: MaintenanceScreenDatabase,
+  recordId: number,
+): Promise<MaintenanceRecordData> {
+  const activeId = await resolveActiveVehicleId(db);
+  const vehicle = activeId === null ? null : getVehicleById(db, activeId);
+  if (!vehicle) {
+    return { vehicle: null, record: null };
+  }
+  const record = getMaintenanceRecordById(db, recordId);
+  return { vehicle, record: record && record.vehicleId === vehicle.id ? record : null };
+}
+
+export interface MaintenanceRecordState extends MaintenanceRecordData {
+  loading: boolean;
+  error: boolean;
+}
+
+export function useMaintenanceRecord(recordId: number) {
+  const [state, setState] = useState<MaintenanceRecordState>({
+    vehicle: null,
+    record: null,
+    loading: true,
+    error: false,
+  });
+
+  const refresh = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: false }));
+    try {
+      const data = await loadMaintenanceRecordData(getDatabase(), recordId);
+      setState({ ...data, loading: false, error: false });
+    } catch (loadError) {
+      console.error('Maintenance record could not be loaded', loadError);
+      setState((s) => ({ ...s, error: true }));
+    } finally {
+      setState((s) => ({ ...s, loading: false }));
+    }
+  }, [recordId]);
 
   useFocusEffect(
     useCallback(() => {

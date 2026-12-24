@@ -11,9 +11,13 @@
  * preferred input unit, `cost` as a non-negative number.
  */
 
-import { MAINTENANCE_CATEGORIES, type NewMaintenanceRecord } from '@/features/maintenance/types';
+import {
+  MAINTENANCE_CATEGORIES,
+  type MaintenanceRecord,
+  type NewMaintenanceRecord,
+} from '@/features/maintenance/types';
 import type { DistanceUnit } from '@/features/vehicles/types';
-import { distanceToKm, parseUserNumber } from '@/features/vehicles/units';
+import { convertOdometerText, distanceToKm, parseUserNumber } from '@/features/vehicles/units';
 
 export interface MaintenanceFormValues {
   category: string;
@@ -122,6 +126,28 @@ export function validateMaintenanceInput(
   };
 }
 
+/**
+ * Pre-fill values for the edit flow, as strings the user sees. The canonical
+ * odometer converts into the vehicle's preferred unit (same rounding rule as
+ * the vehicle form); `performedAt` stays verbatim — it is already ISO-8601.
+ */
+export function maintenanceRecordToFormValues(
+  record: MaintenanceRecord,
+  distanceUnit: DistanceUnit,
+): MaintenanceFormValues {
+  return {
+    category: record.category,
+    performedAt: record.performedAt,
+    odometer:
+      record.odometerKm === null
+        ? ''
+        : convertOdometerText(String(record.odometerKm), 'km', distanceUnit),
+    cost: record.cost === null ? '' : String(record.cost),
+    provider: record.provider ?? '',
+    notes: record.notes ?? '',
+  };
+}
+
 export type MaintenanceSubmitResult =
   | { ok: true }
   | { ok: false; fieldErrors: Partial<Record<MaintenanceField, MaintenanceFieldError>> }
@@ -138,10 +164,16 @@ export async function submitMaintenanceForm(
   vehicleId: number,
   distanceUnit: DistanceUnit,
   persist: (record: NewMaintenanceRecord) => void | Promise<void>,
+  odometer?: { edited: boolean; originalKm: number | null },
 ): Promise<MaintenanceSubmitResult> {
   const validation = validateMaintenanceInput(values, vehicleId, distanceUnit);
   if (!validation.success) {
     return { ok: false, fieldErrors: validation.errors };
+  }
+  // Edit flow: when the user never touched the odometer text, keep the exact
+  // canonical value instead of re-parsing the (rounded) pre-filled display.
+  if (odometer && !odometer.edited) {
+    validation.data.odometerKm = odometer.originalKm;
   }
   try {
     await persist(validation.data);

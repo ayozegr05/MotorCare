@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { WrenchIcon } from '@/components/nav-icons';
@@ -14,10 +14,12 @@ export interface MaintenanceRecordCardProps {
   record: MaintenanceRecord;
   /** Owning vehicle — provides the preferred unit for the odometer line. */
   vehicle: Vehicle;
+  /** When set, the card opens the record detail. */
+  onPress?: () => void;
 }
 
 /** Read-only summary card for one maintenance record. */
-export function MaintenanceRecordCard({ record, vehicle }: MaintenanceRecordCardProps) {
+export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceRecordCardProps) {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
 
@@ -33,7 +35,12 @@ export function MaintenanceRecordCard({ record, vehicle }: MaintenanceRecordCard
     .join(' · ');
 
   return (
-    <View style={styles.card}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    >
       <View style={styles.iconWrap}>
         <WrenchIcon size={26} color={MotorColors.petroleum} />
       </View>
@@ -50,7 +57,7 @@ export function MaintenanceRecordCard({ record, vehicle }: MaintenanceRecordCard
           </ThemedText>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -81,5 +88,8 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: 700,
     color: MotorColors.text,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });
