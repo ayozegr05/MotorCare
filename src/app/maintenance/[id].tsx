@@ -22,7 +22,7 @@ import { deleteMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
 import { formatDistance } from '@/features/vehicles/units';
 import type { AppLanguage } from '@/i18n';
-import { formatCalendarDate, formatCurrency } from '@/lib/format';
+import { formatCalendarDate, formatCurrency, formatLiters } from '@/lib/format';
 
 export default function MaintenanceRecordScreen() {
   const { t, i18n } = useTranslation();
@@ -64,6 +64,16 @@ export default function MaintenanceRecordScreen() {
         },
         { label: t('maintenance.provider'), value: record.provider ?? '—' },
         { label: t('maintenance.notes'), value: record.notes ?? '—' },
+        ...(record.oil
+          ? ([
+              { label: t('maintenance.oilType'), value: record.oil.oilType ?? '—' },
+              { label: t('maintenance.oilFilter'), value: record.oil.oilFilter ?? '—' },
+              {
+                label: t('maintenance.oilLiters'),
+                value: record.oil.liters !== null ? formatLiters(record.oil.liters, language) : '—',
+              },
+            ] as const)
+          : []),
       ] as const)
     : [];
 

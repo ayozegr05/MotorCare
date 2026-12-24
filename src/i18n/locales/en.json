@@ -51,6 +51,10 @@
     "provider": "Provider / workshop",
     "notes": "Notes",
     "sectionDetails": "Details (optional)",
+    "sectionOil": "Oil change",
+    "oilType": "Oil type / viscosity",
+    "oilFilter": "Oil filter",
+    "oilLiters": "Liters (L)",
     "categories": {
       "oil": "Oil",
       "brakes": "Brakes",
@@ -114,7 +118,8 @@
     "invalidOdometer": "Enter a valid, non-negative odometer",
     "invalidCategory": "Select a category",
     "invalidDate": "Enter a valid date (YYYY-MM-DD)",
-    "invalidCost": "Enter a valid, non-negative cost"
+    "invalidCost": "Enter a valid, non-negative cost",
+    "invalidLiters": "Enter a valid, non-negative liters value"
   },
   "states": {
     "loading": "Loading…",

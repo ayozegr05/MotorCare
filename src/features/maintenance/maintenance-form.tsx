@@ -38,6 +38,9 @@ const DEFAULTS: MaintenanceFormValues = {
   cost: '',
   provider: '',
   notes: '',
+  oilType: '',
+  oilFilter: '',
+  oilLiters: '',
 };
 
 export function MaintenanceForm({
@@ -150,6 +153,33 @@ export function MaintenanceForm({
           error={errorFor('provider')}
         />
       </View>
+
+      {values.category === 'oil' ? (
+        <View style={styles.card}>
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {t('maintenance.sectionOil')}
+          </ThemedText>
+          <FormField
+            label={t('maintenance.oilType')}
+            value={values.oilType}
+            onChangeText={(v) => set('oilType', v)}
+            error={errorFor('oilType')}
+          />
+          <FormField
+            label={t('maintenance.oilFilter')}
+            value={values.oilFilter}
+            onChangeText={(v) => set('oilFilter', v)}
+            error={errorFor('oilFilter')}
+          />
+          <FormField
+            label={t('maintenance.oilLiters')}
+            value={values.oilLiters}
+            onChangeText={(v) => set('oilLiters', v)}
+            keyboardType="decimal-pad"
+            error={errorFor('oilLiters')}
+          />
+        </View>
+      ) : null}
 
       <View style={styles.card}>
         <FormField

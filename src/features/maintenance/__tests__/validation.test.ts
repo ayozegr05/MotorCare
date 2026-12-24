@@ -16,6 +16,9 @@ const validForm: MaintenanceFormValues = {
   cost: '89.90',
   provider: 'Taller Norte',
   notes: 'Oil + filter',
+  oilType: '',
+  oilFilter: '',
+  oilLiters: '',
 };
 
 afterEach(() => {
@@ -55,6 +58,7 @@ describe('validateMaintenanceInput', () => {
         cost: 89.9,
         provider: 'Taller Norte',
         notes: 'Oil + filter',
+        oil: { oilType: null, oilFilter: null, liters: null },
       },
     });
   });
@@ -75,6 +79,9 @@ describe('validateMaintenanceInput', () => {
         cost: '',
         provider: '',
         notes: '',
+        oilType: '',
+        oilFilter: '',
+        oilLiters: '',
       },
       7,
       'km',
@@ -85,6 +92,7 @@ describe('validateMaintenanceInput', () => {
     expect(result.data.cost).toBeNull();
     expect(result.data.provider).toBeNull();
     expect(result.data.notes).toBeNull();
+    expect(result.data.oil).toBeNull();
   });
 
   it('trims optional text fields', () => {
@@ -146,6 +154,45 @@ describe('validateMaintenanceInput', () => {
     expect(result.data.cost).toBe(0);
   });
 
+  it('maps oil fields only for the oil category', () => {
+    const result = validateMaintenanceInput(
+      { ...validForm, oilType: '5W-30', oilFilter: 'Bosch P7157', oilLiters: '4.5' },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.oil).toEqual({
+      oilType: '5W-30',
+      oilFilter: 'Bosch P7157',
+      liters: 4.5,
+    });
+  });
+
+  it('produces an all-null oil object for oil records without details', () => {
+    const result = validateMaintenanceInput(validForm, 7, 'km');
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.oil).toEqual({ oilType: null, oilFilter: null, liters: null });
+  });
+
+  it('drops oil fields for non-oil categories', () => {
+    const result = validateMaintenanceInput(
+      { ...validForm, category: 'brakes', oilType: '5W-30', oilLiters: '4' },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.oil).toBeNull();
+  });
+
+  it.each(['-0.5', 'abc'])('rejects invalid liters "%s"', (oilLiters) => {
+    const result = validateMaintenanceInput({ ...validForm, oilLiters }, 7, 'km');
+
+    expect(result).toEqual({ success: false, errors: { oilLiters: 'invalidLiters' } });
+  });
+
   it('reports multiple field errors at once', () => {
     const result = validateMaintenanceInput(
       {
@@ -155,6 +202,9 @@ describe('validateMaintenanceInput', () => {
         cost: '-1',
         provider: '',
         notes: '',
+        oilType: '',
+        oilFilter: '',
+        oilLiters: '',
       },
       7,
       'km',
@@ -186,6 +236,7 @@ describe('submitMaintenanceForm', () => {
       cost: 89.9,
       provider: 'Taller Norte',
       notes: 'Oil + filter',
+      oil: { oilType: null, oilFilter: null, liters: null },
     });
   });
 

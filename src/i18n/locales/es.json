@@ -51,6 +51,10 @@
     "provider": "Proveedor / taller",
     "notes": "Notas",
     "sectionDetails": "Detalles (opcional)",
+    "sectionOil": "Cambio de aceite",
+    "oilType": "Tipo / viscosidad del aceite",
+    "oilFilter": "Filtro de aceite",
+    "oilLiters": "Litros (L)",
     "categories": {
       "oil": "Aceite",
       "brakes": "Frenos",
@@ -114,7 +118,8 @@
     "invalidOdometer": "Introduce un odómetro válido y no negativo",
     "invalidCategory": "Selecciona una categoría",
     "invalidDate": "Introduce una fecha válida (AAAA-MM-DD)",
-    "invalidCost": "Introduce un coste válido y no negativo"
+    "invalidCost": "Introduce un coste válido y no negativo",
+    "invalidLiters": "Introduce un valor de litros válido y no negativo"
   },
   "states": {
     "loading": "Cargando…",

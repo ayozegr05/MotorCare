@@ -22,6 +22,13 @@ describe('format helpers', () => {
     expect(formatLiters(0.5, 'en')).toBe('0.5 L');
   });
 
+  it('keeps decimal litres per locale (card and detail presentation)', () => {
+    expect(formatLiters(4.5, 'es')).toBe('4,5 L');
+    expect(formatLiters(4.5, 'en')).toBe('4.5 L');
+    expect(formatLiters(6.2, 'es')).toBe('6,2 L');
+    expect(formatLiters(6.2, 'en')).toBe('6.2 L');
+  });
+
   it('formats currency in the given locale', () => {
     const formatted = formatCurrency(24.99, 'EUR', 'es');
     expect(formatted).toContain('24,99');

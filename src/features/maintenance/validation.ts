@@ -28,12 +28,21 @@ export interface MaintenanceFormValues {
   cost: string;
   provider: string;
   notes: string;
+  /** Oil-change fields — only validated when category is `oil`. */
+  oilType: string;
+  oilFilter: string;
+  oilLiters: string;
 }
 
 export type MaintenanceField = keyof MaintenanceFormValues;
 
 export type MaintenanceFieldError =
-  'required' | 'invalidCategory' | 'invalidDate' | 'invalidOdometer' | 'invalidCost';
+  | 'required'
+  | 'invalidCategory'
+  | 'invalidDate'
+  | 'invalidOdometer'
+  | 'invalidCost'
+  | 'invalidLiters';
 
 export type MaintenanceValidation =
   | { success: true; data: NewMaintenanceRecord }
@@ -108,6 +117,20 @@ export function validateMaintenanceInput(
     }
   }
 
+  // Oil specifics are validated only for oil records; for other categories
+  // the fields are hidden and the output carries `oil: null`.
+  const isOil = values.category === 'oil';
+  const litersText = values.oilLiters.trim();
+  let liters: number | null = null;
+  if (isOil && litersText) {
+    const parsed = parseUserNumber(litersText);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      errors.oilLiters = 'invalidLiters';
+    } else {
+      liters = parsed;
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     return { success: false, errors };
   }
@@ -122,6 +145,13 @@ export function validateMaintenanceInput(
       cost,
       provider: normalizeOptional(values.provider),
       notes: normalizeOptional(values.notes),
+      oil: isOil
+        ? {
+            oilType: normalizeOptional(values.oilType),
+            oilFilter: normalizeOptional(values.oilFilter),
+            liters,
+          }
+        : null,
     },
   };
 }
@@ -145,6 +175,9 @@ export function maintenanceRecordToFormValues(
     cost: record.cost === null ? '' : String(record.cost),
     provider: record.provider ?? '',
     notes: record.notes ?? '',
+    oilType: record.oil?.oilType ?? '',
+    oilFilter: record.oil?.oilFilter ?? '',
+    oilLiters: record.oil?.liters == null ? '' : String(record.oil.liters),
   };
 }
 

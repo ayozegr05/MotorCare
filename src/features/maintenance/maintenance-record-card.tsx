@@ -8,7 +8,7 @@ import type { MaintenanceRecord } from '@/features/maintenance/types';
 import { formatDistance } from '@/features/vehicles/units';
 import type { Vehicle } from '@/features/vehicles/types';
 import type { AppLanguage } from '@/i18n';
-import { formatCalendarDate, formatCurrency } from '@/lib/format';
+import { formatCalendarDate, formatCurrency, formatLiters } from '@/lib/format';
 
 export interface MaintenanceRecordCardProps {
   record: MaintenanceRecord;
@@ -30,6 +30,10 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
       : null,
     record.cost !== null ? formatCurrency(record.cost, 'EUR', language) : null,
     record.provider,
+    record.oil?.oilType ?? null,
+    record.oil?.liters !== null && record.oil?.liters !== undefined
+      ? formatLiters(record.oil.liters, language)
+      : null,
   ]
     .filter((part): part is string => part !== null && part !== '')
     .join(' · ');
