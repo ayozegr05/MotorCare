@@ -27,8 +27,30 @@
   },
   "maintenance": {
     "title": "Mantenimiento",
-    "comingSoonTitle": "Próximamente",
-    "comingSoonBody": "El mantenimiento estará disponible próximamente."
+    "newTitle": "Registrar mantenimiento",
+    "addRecord": "Registrar mantenimiento",
+    "emptyTitle": "Aún no hay mantenimientos",
+    "emptyBody": "Registra cambios de aceite, frenos, neumáticos y más para este vehículo.",
+    "noActiveTitle": "Sin vehículo activo",
+    "noActiveBody": "Elige un vehículo activo en el garaje para ver y registrar su mantenimiento.",
+    "goToGarage": "Ir al garaje",
+    "loadError": "No se pudieron cargar los registros de mantenimiento.",
+    "saveError": "No se pudo guardar el mantenimiento. Inténtalo de nuevo.",
+    "category": "Categoría",
+    "date": "Fecha",
+    "odometer": "Odómetro ({{unit}})",
+    "cost": "Coste",
+    "provider": "Proveedor / taller",
+    "notes": "Notas",
+    "sectionDetails": "Detalles (opcional)",
+    "categories": {
+      "oil": "Aceite",
+      "brakes": "Frenos",
+      "tires": "Neumáticos",
+      "parts": "Piezas",
+      "inspection": "Inspección",
+      "other": "Otro"
+    }
   },
   "vehicles": {
     "vehicle": "Vehículo",
@@ -81,7 +103,10 @@
     "invalidFuelType": "Selecciona un combustible",
     "invalidDistanceUnit": "Selecciona una unidad de distancia",
     "invalidYear": "Introduce un año válido",
-    "invalidOdometer": "Introduce un odómetro válido y no negativo"
+    "invalidOdometer": "Introduce un odómetro válido y no negativo",
+    "invalidCategory": "Selecciona una categoría",
+    "invalidDate": "Introduce una fecha válida (AAAA-MM-DD)",
+    "invalidCost": "Introduce un coste válido y no negativo"
   },
   "states": {
     "loading": "Cargando…",

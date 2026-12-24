@@ -1,6 +1,12 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it } from '@jest/globals';
 
-import { formatCurrency, formatDistanceKm, formatLiters, formatNumber } from '@/lib/format';
+import {
+  formatCalendarDate,
+  formatCurrency,
+  formatDistanceKm,
+  formatLiters,
+  formatNumber,
+} from '@/lib/format';
 
 describe('format helpers', () => {
   it('formats numbers per locale', () => {
@@ -21,4 +27,27 @@ describe('format helpers', () => {
     expect(formatted).toContain('24,99');
     expect(formatted).toContain('€');
   });
+});
+
+describe('formatCalendarDate', () => {
+  const originalTz = process.env.TZ;
+
+  afterEach(() => {
+    process.env.TZ = originalTz;
+  });
+
+  it('formats an ISO calendar date per locale', () => {
+    expect(formatCalendarDate('2026-01-15', 'en')).toBe('Jan 15, 2026');
+    expect(formatCalendarDate('2026-01-15', 'es')).toBe('15 ene 2026');
+  });
+
+  it.each(['America/Los_Angeles', 'Pacific/Auckland'])(
+    'never shifts the calendar day in timezone %s',
+    (timezone) => {
+      process.env.TZ = timezone;
+
+      expect(formatCalendarDate('2026-01-15', 'en')).toBe('Jan 15, 2026');
+      expect(formatCalendarDate('2026-12-31', 'en')).toBe('Dec 31, 2026');
+    },
+  );
 });
