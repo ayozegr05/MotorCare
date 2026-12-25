@@ -55,6 +55,22 @@
     "oilType": "Tipo / viscosidad del aceite",
     "oilFilter": "Filtro de aceite",
     "oilLiters": "Litros (L)",
+    "oilScheduleTitle": "Mantenimiento de aceite",
+    "scheduleOilChangeKm": "Próximo cambio de aceite",
+    "scheduleOilChangeDays": "Próximo cambio de aceite (fecha)",
+    "scheduleLevelCheckKm": "Próxima revisión de nivel",
+    "scheduleLevelCheckDays": "Próxima revisión de nivel (fecha)",
+    "scheduleNotConfigured": "Sin intervalos de aceite configurados.",
+    "scheduleNoBaseline": "Registra un cambio de aceite para ver proyecciones.",
+    "statusOk": "Al día",
+    "statusDue": "Vencido",
+    "intervalOilChangeKm": "Cambio de aceite cada ({{unit}})",
+    "intervalOilChangeDays": "Cambio de aceite cada (días)",
+    "intervalLevelCheckKm": "Revisión de nivel cada ({{unit}})",
+    "intervalLevelCheckDays": "Revisión de nivel cada (días)",
+    "intervalsSave": "Guardar intervalos",
+    "intervalsSaveError": "No se han podido guardar los intervalos. Inténtalo de nuevo.",
+    "intervalsLoadError": "No se han podido cargar los intervalos de aceite.",
     "categories": {
       "oil": "Aceite",
       "brakes": "Frenos",
@@ -119,7 +135,8 @@
     "invalidCategory": "Selecciona una categoría",
     "invalidDate": "Introduce una fecha válida (AAAA-MM-DD)",
     "invalidCost": "Introduce un coste válido y no negativo",
-    "invalidLiters": "Introduce un valor de litros válido y no negativo"
+    "invalidLiters": "Introduce un valor de litros válido y no negativo",
+    "invalidInterval": "Introduce un valor positivo o déjalo vacío"
   },
   "states": {
     "loading": "Cargando…",

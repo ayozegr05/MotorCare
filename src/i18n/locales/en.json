@@ -55,6 +55,22 @@
     "oilType": "Oil type / viscosity",
     "oilFilter": "Oil filter",
     "oilLiters": "Liters (L)",
+    "oilScheduleTitle": "Oil maintenance",
+    "scheduleOilChangeKm": "Next oil change",
+    "scheduleOilChangeDays": "Next oil change (date)",
+    "scheduleLevelCheckKm": "Next level check",
+    "scheduleLevelCheckDays": "Next level check (date)",
+    "scheduleNotConfigured": "No oil intervals configured.",
+    "scheduleNoBaseline": "Log an oil change to see projections.",
+    "statusOk": "Up to date",
+    "statusDue": "Due",
+    "intervalOilChangeKm": "Oil change every ({{unit}})",
+    "intervalOilChangeDays": "Oil change every (days)",
+    "intervalLevelCheckKm": "Level check every ({{unit}})",
+    "intervalLevelCheckDays": "Level check every (days)",
+    "intervalsSave": "Save intervals",
+    "intervalsSaveError": "The oil intervals could not be saved. Please try again.",
+    "intervalsLoadError": "The oil intervals could not be loaded.",
     "categories": {
       "oil": "Oil",
       "brakes": "Brakes",
@@ -119,7 +135,8 @@
     "invalidCategory": "Select a category",
     "invalidDate": "Enter a valid date (YYYY-MM-DD)",
     "invalidCost": "Enter a valid, non-negative cost",
-    "invalidLiters": "Enter a valid, non-negative liters value"
+    "invalidLiters": "Enter a valid, non-negative liters value",
+    "invalidInterval": "Enter a positive value, or leave it empty"
   },
   "states": {
     "loading": "Loading…",

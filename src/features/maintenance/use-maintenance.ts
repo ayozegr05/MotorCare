@@ -11,6 +11,11 @@ import { useCallback, useState } from 'react';
 
 import { getDatabase } from '@/db/database';
 import {
+  getOilMaintenanceConfig,
+  type OilMaintenanceConfig,
+} from '@/features/maintenance/oil-intervals';
+import {
+  getLatestMaintenanceRecordForCategory,
   getMaintenanceRecordById,
   listMaintenanceRecordsForVehicle,
   type MaintenanceDatabase,
@@ -68,6 +73,63 @@ export function useMaintenanceRecords() {
       setState((s) => ({ ...s, loading: false }));
     }
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  return { ...state, refresh };
+}
+
+export interface OilMaintenanceData {
+  /** Interval config for the vehicle; null when nothing is configured. */
+  config: OilMaintenanceConfig | null;
+  /** Latest `oil` record — the schedule baseline; null when none exists. */
+  lastOilRecord: MaintenanceRecord | null;
+}
+
+/**
+ * Loads the oil-interval config and schedule baseline for one vehicle —
+ * already scoped by `vehicle_id`, so a different vehicle's config or records
+ * can never leak in. Failures propagate for error + retry.
+ */
+export async function loadOilMaintenanceData(
+  db: MaintenanceDatabase,
+  vehicleId: number,
+): Promise<OilMaintenanceData> {
+  return {
+    config: getOilMaintenanceConfig(db, vehicleId),
+    lastOilRecord: getLatestMaintenanceRecordForCategory(db, vehicleId, 'oil'),
+  };
+}
+
+export interface OilMaintenanceState extends OilMaintenanceData {
+  loading: boolean;
+  error: boolean;
+}
+
+export function useOilMaintenance(vehicleId: number) {
+  const [state, setState] = useState<OilMaintenanceState>({
+    config: null,
+    lastOilRecord: null,
+    loading: true,
+    error: false,
+  });
+
+  const refresh = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: false }));
+    try {
+      const data = await loadOilMaintenanceData(getDatabase(), vehicleId);
+      setState({ ...data, loading: false, error: false });
+    } catch (loadError) {
+      console.error('Oil maintenance data could not be loaded', loadError);
+      setState((s) => ({ ...s, error: true }));
+    } finally {
+      setState((s) => ({ ...s, loading: false }));
+    }
+  }, [vehicleId]);
 
   useFocusEffect(
     useCallback(() => {

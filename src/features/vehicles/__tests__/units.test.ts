@@ -7,6 +7,7 @@ import {
   formatDistance,
   kmToDistance,
   parseUserNumber,
+  toCanonicalKm,
 } from '@/features/vehicles/units';
 
 describe('distance conversion', () => {
@@ -72,6 +73,28 @@ describe('convertOdometerText', () => {
     expect(Math.abs(distanceToKm(parseUserNumber(converted), 'mi') - 1609.344)).toBeLessThan(
       TOLERANCE_KM,
     );
+  });
+});
+
+describe('toCanonicalKm', () => {
+  // Regression for the physical-acceptance residue: after km → mi → km the
+  // stored value must be the exact canonical figure, not 5000.000062464001.
+  it('returns the exact canonical km after a km → mi → km interval round-trip', () => {
+    const displayedMi = convertOdometerText('5000', 'km', 'mi'); // "3106.856"
+    expect(toCanonicalKm(parseUserNumber(displayedMi), 'mi')).toBe(5000);
+  });
+
+  it('returns the exact canonical km after a km → mi → km odometer round-trip', () => {
+    const displayedMi = convertOdometerText('45000', 'km', 'mi'); // "27961.7037"
+    expect(toCanonicalKm(parseUserNumber(displayedMi), 'mi')).toBe(45000);
+  });
+
+  it('persists exact canonical values for plain mile input', () => {
+    expect(toCanonicalKm(10000, 'mi')).toBe(16093.44);
+  });
+
+  it.each([15000.5, 10000.567, 0.001])('keeps valid user decimals untouched (%s km)', (value) => {
+    expect(toCanonicalKm(value, 'km')).toBe(value);
   });
 });
 

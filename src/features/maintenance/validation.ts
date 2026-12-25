@@ -17,7 +17,7 @@ import {
   type NewMaintenanceRecord,
 } from '@/features/maintenance/types';
 import type { DistanceUnit } from '@/features/vehicles/types';
-import { convertOdometerText, distanceToKm, parseUserNumber } from '@/features/vehicles/units';
+import { convertOdometerText, parseUserNumber, toCanonicalKm } from '@/features/vehicles/units';
 
 export interface MaintenanceFormValues {
   category: string;
@@ -102,7 +102,7 @@ export function validateMaintenanceInput(
     if (!Number.isFinite(parsed) || parsed < 0) {
       errors.odometer = 'invalidOdometer';
     } else {
-      odometerKm = distanceToKm(parsed, distanceUnit);
+      odometerKm = toCanonicalKm(parsed, distanceUnit);
     }
   }
 

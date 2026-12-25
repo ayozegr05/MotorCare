@@ -218,7 +218,8 @@ describe('edit submit', () => {
     });
 
     expect(result).toEqual({ ok: true });
-    expect(persisted?.odometerKm).toBeCloseTo(160.9344, 6);
+    // 100 mi canonizes at metre precision: 160.934 km (was asserted to 6 decimals).
+    expect(persisted?.odometerKm).toBe(160.934);
   });
 
   it('keeps the exact canonical km when the odometer text was never edited', async () => {
@@ -255,7 +256,7 @@ describe('edit submit', () => {
       { edited: true, originalKm: record.odometerKm },
     );
 
-    expect(persisted?.odometerKm).toBeCloseTo(321.8688, 4);
+    expect(persisted?.odometerKm).toBe(321.869);
   });
 });
 

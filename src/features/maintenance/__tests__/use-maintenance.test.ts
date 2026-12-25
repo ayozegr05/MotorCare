@@ -6,6 +6,7 @@ import { act, create } from 'react-test-renderer';
 import {
   loadMaintenanceData,
   useMaintenanceRecords,
+  useOilMaintenance,
   type MaintenanceScreenDatabase,
 } from '@/features/maintenance/use-maintenance';
 
@@ -190,5 +191,132 @@ describe('useMaintenanceRecords — load retry', () => {
     expect(state().error).toBe(false);
     expect(state().vehicle?.id).toBe(7);
     expect(state().records).toHaveLength(1);
+  });
+});
+
+const oilConfigRow = {
+  vehicle_id: 7,
+  oil_change_km: 15000,
+  oil_change_days: 365,
+  level_check_km: 5000,
+  level_check_days: 90,
+  updated_at: '2026-01-10T00:00:00.000Z',
+};
+
+const oilRecordRow = {
+  ...recordRow,
+  oil_type: '5W-30',
+  oil_filter: 'Bosch P7157',
+  liters: 4.5,
+};
+
+// Routes the two queries loadOilMaintenanceData issues; opts.fail simulates a
+// broken store for error-path coverage.
+function oilDb(opts: { fail?: boolean } = {}) {
+  const db: MaintenanceScreenDatabase = {
+    runSync: () => ({ lastInsertRowId: 0 }),
+    getAllSync: () => [] as never,
+    getFirstSync(sql) {
+      if (opts.fail) {
+        throw new Error('sqlite locked');
+      }
+      if (sql.includes('vehicle_oil_maintenance')) {
+        return oilConfigRow as never;
+      }
+      if (sql.includes('maintenance_records')) {
+        return oilRecordRow as never;
+      }
+      return null as never;
+    },
+    withTransactionSync(task) {
+      task();
+    },
+  };
+  return db;
+}
+
+describe('useOilMaintenance — load, error and retry', () => {
+  type HookState = ReturnType<typeof useOilMaintenance>;
+
+  async function mountHook() {
+    let latest: HookState | null = null;
+    function Probe() {
+      latest = useOilMaintenance(7);
+      return null;
+    }
+    await act(async () => {
+      create(createElement(Probe));
+    });
+    return () => {
+      if (!latest) throw new Error('hook state not captured');
+      return latest as HookState;
+    };
+  }
+
+  it('loads config and the latest oil record on the initial refresh', async () => {
+    const database = jest.requireMock<{ getDatabase: jest.Mock }>('@/db/database');
+    database.getDatabase.mockReturnValue(oilDb());
+    const state = await mountHook();
+
+    await act(async () => {
+      await state().refresh();
+    });
+
+    expect(state().loading).toBe(false);
+    expect(state().error).toBe(false);
+    expect(state().config?.oilChangeKm).toBe(15000);
+    expect(state().config?.levelCheckDays).toBe(90);
+    expect(state().lastOilRecord?.id).toBe(3);
+    expect(state().lastOilRecord?.odometerKm).toBe(45000);
+  });
+
+  it('surfaces a load error without treating null config as "no config"', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const database = jest.requireMock<{ getDatabase: jest.Mock }>('@/db/database');
+    database.getDatabase.mockReturnValue(oilDb({ fail: true }));
+    const state = await mountHook();
+
+    await act(async () => {
+      await state().refresh();
+    });
+
+    expect(state().error).toBe(true);
+    expect(state().loading).toBe(false);
+    // config stays null — only `error` distinguishes a failed load from an
+    // honestly unconfigured vehicle, so the screen must not render the form.
+    expect(state().config).toBeNull();
+    expect(state().lastOilRecord).toBeNull();
+  });
+
+  it('shows loading during refresh, clears the error on retry and recovers', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const database = jest.requireMock<{ getDatabase: jest.Mock }>('@/db/database');
+    database.getDatabase.mockReturnValue(oilDb({ fail: true }));
+    const state = await mountHook();
+
+    // First load fails.
+    await act(async () => {
+      await state().refresh();
+    });
+    expect(state().error).toBe(true);
+    expect(state().loading).toBe(false);
+
+    // Retry: error clears and loading switches on synchronously.
+    database.getDatabase.mockReturnValue(oilDb());
+    let pending: Promise<void> | undefined;
+    act(() => {
+      pending = state().refresh();
+    });
+    expect(state().error).toBe(false);
+    expect(state().loading).toBe(true);
+
+    // Recovery exposes config and the latest oil record again.
+    await act(async () => {
+      await pending;
+    });
+    expect(state().loading).toBe(false);
+    expect(state().error).toBe(false);
+    expect(state().config?.oilChangeKm).toBe(15000);
+    expect(state().lastOilRecord?.id).toBe(3);
   });
 });

@@ -112,6 +112,22 @@ export function listMaintenanceRecordsForVehicle(
     .map(rowToRecord);
 }
 
+/** Most recent record of one category for a vehicle; null when none exists. */
+export function getLatestMaintenanceRecordForCategory(
+  db: MaintenanceDatabase,
+  vehicleId: number,
+  category: MaintenanceRecord['category'],
+): MaintenanceRecord | null {
+  const row = db.getFirstSync<MaintenanceRow>(
+    `SELECT ${COLUMNS} FROM maintenance_records
+     LEFT JOIN maintenance_oil_details d ON d.record_id = id
+     WHERE vehicle_id = ? AND category = ?
+     ORDER BY performed_at DESC, id DESC LIMIT 1`,
+    [vehicleId, category],
+  );
+  return row ? rowToRecord(row) : null;
+}
+
 export function getMaintenanceRecordById(
   db: MaintenanceDatabase,
   id: number,
