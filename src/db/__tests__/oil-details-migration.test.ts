@@ -47,8 +47,10 @@ describe('maintenance_oil_details migration (id 3)', () => {
 
     applyMigrations(db, migrations);
 
-    expect(calls.indexOf('PRAGMA user_version = 3')).toBeGreaterThan(calls.lastIndexOf('BEGIN'));
-    expect(calls.lastIndexOf('COMMIT')).toBeGreaterThan(calls.indexOf('PRAGMA user_version = 3'));
+    const versionIndex = calls.indexOf('PRAGMA user_version = 3');
+    // The bump belongs to migration 3's own transaction, not the last one.
+    expect(versionIndex).toBeGreaterThan(calls.lastIndexOf('BEGIN', versionIndex));
+    expect(calls.indexOf('COMMIT', versionIndex)).toBeGreaterThan(versionIndex);
   });
 
   it('rolls back migration 3 when a statement fails, leaving version 2 applied', () => {

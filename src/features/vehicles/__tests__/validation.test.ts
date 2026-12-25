@@ -108,8 +108,8 @@ describe('validateVehicleInput', () => {
     const result = validate({ odometer: switchedText, preferredDistanceUnit: 'mi' });
     expect(result.success).toBe(true);
     if (result.success) {
-      // Same physical distance: explicit tolerance of 1 metre.
-      expect(Math.abs(result.data.odometerKm - 275370)).toBeLessThan(0.001);
+      // Canonical rounding restores the exact stored figure — no fp residue.
+      expect(result.data.odometerKm).toBe(275370);
     }
   });
 

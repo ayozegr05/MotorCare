@@ -7,7 +7,7 @@
  * to translated messages.
  */
 
-import { distanceToKm, parseUserNumber } from '@/features/vehicles/units';
+import { toCanonicalKm, parseUserNumber } from '@/features/vehicles/units';
 import {
   DISTANCE_UNITS,
   FUEL_TYPES,
@@ -166,7 +166,7 @@ export function validateVehicleInput(
       year,
       engine: values.engine.trim(),
       fuelType: values.fuelType as FuelType,
-      odometerKm: distanceToKm(odometer, values.preferredDistanceUnit as DistanceUnit),
+      odometerKm: toCanonicalKm(odometer, values.preferredDistanceUnit as DistanceUnit),
       preferredDistanceUnit: values.preferredDistanceUnit as DistanceUnit,
       photoUri: normalizeOptional(values.photoUri),
       notes: normalizeOptional(values.notes),

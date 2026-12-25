@@ -93,6 +93,27 @@ export const migrations: Migration[] = [
       )`,
     ],
   },
+  {
+    id: 4,
+    name: 'create_vehicle_oil_maintenance',
+    statements: [
+      `CREATE TABLE vehicle_oil_maintenance (
+        vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles (id)
+          ON DELETE CASCADE,
+        oil_change_km REAL CHECK (oil_change_km IS NULL OR oil_change_km > 0),
+        oil_change_days INTEGER CHECK (
+          oil_change_days IS NULL OR oil_change_days > 0
+        ),
+        level_check_km REAL CHECK (
+          level_check_km IS NULL OR level_check_km > 0
+        ),
+        level_check_days INTEGER CHECK (
+          level_check_days IS NULL OR level_check_days > 0
+        ),
+        updated_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

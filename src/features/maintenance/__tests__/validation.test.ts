@@ -7,7 +7,6 @@ import {
   validateMaintenanceInput,
   type MaintenanceFormValues,
 } from '@/features/maintenance/validation';
-import { distanceToKm } from '@/features/vehicles/units';
 
 const validForm: MaintenanceFormValues = {
   category: 'oil',
@@ -67,7 +66,7 @@ describe('validateMaintenanceInput', () => {
     const result = validateMaintenanceInput({ ...validForm, odometer: '100' }, 7, 'mi');
 
     if (!result.success) throw new Error('fixture should be valid');
-    expect(result.data.odometerKm).toBeCloseTo(distanceToKm(100, 'mi'), 6);
+    expect(result.data.odometerKm).toBe(160.934);
   });
 
   it('stores null for empty optional fields', () => {

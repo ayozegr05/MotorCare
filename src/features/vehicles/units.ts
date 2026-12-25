@@ -30,6 +30,22 @@ export function distanceToKm(value: number, unit: DistanceUnit): number {
   return unit === 'mi' ? value * KM_PER_MILE : value;
 }
 
+/**
+ * Canonical kilometre storage precision: metre-level (3 decimals), the same
+ * rounding the vehicle edit form applies when pre-filling the odometer.
+ */
+const CANONICAL_KM_FACTOR = 1000;
+
+/**
+ * Converts a user-entered distance into canonical kilometres quantized to
+ * metre precision. Display-rounded values (e.g. a mi figure shown with 4
+ * decimals) round-trip back to the exact canonical km, so unit switches never
+ * accumulate floating-point residue like 5000.000062464001.
+ */
+export function toCanonicalKm(value: number, unit: DistanceUnit): number {
+  return Math.round(distanceToKm(value, unit) * CANONICAL_KM_FACTOR) / CANONICAL_KM_FACTOR;
+}
+
 /** Converts canonical kilometres into the vehicle's display unit. */
 export function kmToDistance(km: number, unit: DistanceUnit): number {
   return unit === 'mi' ? km / KM_PER_MILE : km;
