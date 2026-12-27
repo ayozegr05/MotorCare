@@ -9,7 +9,11 @@
     "delete": "Delete",
     "edit": "Edit",
     "back": "Back",
-    "retry": "Retry"
+    "retry": "Retry",
+    "menu": "Menu",
+    "comingSoon": "Coming soon",
+    "yes": "Yes",
+    "no": "No"
   },
   "garage": {
     "title": "Garage",
@@ -18,12 +22,12 @@
     "emptyTitle": "No vehicles yet",
     "emptyDescription": "Add your first car or motorcycle to start tracking oil, maintenance and costs.",
     "loadError": "Your vehicles could not be loaded.",
-    "openSettings": "Open settings"
+    "openMenu": "App menu"
   },
   "nav": {
     "vehicles": "Vehicles",
     "maintenance": "Maintenance",
-    "more": "More"
+    "reminders": "Reminders"
   },
   "maintenance": {
     "title": "Maintenance",
@@ -39,6 +43,7 @@
     "deleteError": "The maintenance record could not be deleted. Please try again.",
     "emptyTitle": "No maintenance yet",
     "emptyBody": "Log oil changes, brakes, tires and more for this vehicle.",
+    "selectVehicle": "Select vehicle",
     "noActiveTitle": "No active vehicle",
     "noActiveBody": "Choose an active vehicle in the garage to see and log its maintenance.",
     "goToGarage": "Go to garage",
@@ -49,11 +54,18 @@
     "odometer": "Odometer ({{unit}})",
     "cost": "Cost",
     "provider": "Provider / workshop",
+    "atWorkshop": "Changed at a workshop",
+    "atWorkshopChoices": {
+      "workshop": "At a workshop",
+      "self": "On my own",
+      "unset": "Not specified"
+    },
     "notes": "Notes",
     "sectionDetails": "Details (optional)",
     "sectionOil": "Oil change",
     "oilType": "Oil type / viscosity",
     "oilFilter": "Oil filter",
+    "oilFilterIncluded": "Oil filter included",
     "oilLiters": "Liters (L)",
     "oilScheduleTitle": "Oil maintenance",
     "scheduleOilChangeKm": "Next oil change",
@@ -64,10 +76,22 @@
     "scheduleNoBaseline": "Log an oil change to see projections.",
     "statusOk": "Up to date",
     "statusDue": "Due",
+    "nextMaintenance": "Next maintenance",
+    "levelCheck": "Level check",
+    "remaining": "{{value}} left",
+    "nextAtKm": "At {{value}}",
+    "remainingDays_one": "{{count}} day left",
+    "remainingDays_other": "{{count}} days left",
+    "intervalEvery": "Oil change: every {{value}}",
+    "intervalEveryDays_one": "Oil change: every {{count}} day",
+    "intervalEveryDays_other": "Oil change: every {{count}} days",
+    "levelCheckEvery": "Level check: every {{value}}",
+    "levelCheckEveryDays_one": "Level check: every {{count}} day",
+    "levelCheckEveryDays_other": "Level check: every {{count}} days",
+    "filterIncluded": "✓ Included in the oil change",
     "intervalOilChangeKm": "Oil change every ({{unit}})",
-    "intervalOilChangeDays": "Oil change every (days)",
-    "intervalLevelCheckKm": "Level check every ({{unit}})",
-    "intervalLevelCheckDays": "Level check every (days)",
+    "intervalOilChangeTime": "Oil change every:",
+    "intervalLevelCheckTime": "Level check every:",
     "intervalsSave": "Save intervals",
     "intervalsSaveError": "The oil intervals could not be saved. Please try again.",
     "intervalsLoadError": "The oil intervals could not be loaded.",
@@ -76,12 +100,28 @@
       "brakes": "Brakes",
       "tires": "Tires",
       "parts": "Parts",
+      "workshop": "Workshop",
       "inspection": "Inspection",
       "other": "Other"
-    }
+    },
+    "registerChange": "Log change",
+    "viewHistory": "View history",
+    "editRecord": "Edit record",
+    "openRecord": "Open record",
+    "moreCategories": "More categories",
+    "previousCategories": "Previous categories",
+    "filterAll": "All",
+    "more": "More",
+    "noRecordsInCategory": "No records in this category.",
+    "intervalsSectionTitle": "Oil maintenance",
+    "dateSelect": "Select date",
+    "datePickerLabel": "Open calendar",
+    "dateManualLabel": "Enter date manually (YYYY-MM-DD)",
+    "datePlaceholder": "YYYY-MM-DD"
   },
   "vehicles": {
     "vehicle": "Vehicle",
+    "sectionVehicleData": "Vehicle data",
     "sectionFuelDistance": "Fuel and distance",
     "type": "Vehicle type",
     "car": "Car",
@@ -91,22 +131,23 @@
     "year": "Year",
     "engine": "Engine",
     "fuelType": "Fuel type",
-    "currentOdometer": "Current odometer",
+    "vehicleKilometres": "Vehicle kilometres",
+    "vehicleMiles": "Vehicle miles",
     "distanceUnit": "Distance unit",
     "notes": "Notes",
-    "createTitle": "Add vehicle",
+    "createTitle": "New vehicle",
     "editTitle": "Edit vehicle",
     "active": "Active",
     "setActive": "Set as active",
+    "unsetActive": "Unmark as active",
     "updateOdometer": "Update odometer",
-    "archive": "Archive vehicle",
-    "archiveTitle": "Archive vehicle?",
-    "archiveMessage": "The vehicle will be hidden from the garage. Its stored data and future history will be preserved.",
-    "archiveConfirm": "Archive",
+    "delete": "Delete vehicle",
+    "deleteTitle": "Delete vehicle?",
+    "deleteMessage": "The vehicle will no longer appear in the garage or in maintenance. This action cannot be undone.",
     "notFound": "Vehicle not found",
     "saveError": "The vehicle could not be saved. Please try again.",
     "odometerError": "The odometer could not be updated. Please try again.",
-    "archiveError": "The vehicle could not be archived. Please try again.",
+    "deleteError": "The vehicle could not be deleted. Please try again.",
     "setActiveError": "The active vehicle could not be saved. Please try again.",
     "fuels": {
       "petrol": "Petrol",
@@ -115,13 +156,22 @@
       "electric": "Electric",
       "other": "Other",
       "unknown": "Unknown"
-    }
+    },
+    "docsTitle": "Documents and expirations",
+    "itv": "Vehicle inspection",
+    "itvHint": "Technical inspection",
+    "insurance": "Insurance",
+    "insuranceHint": "Policy and renewal",
+    "roadTax": "Road tax",
+    "roadTaxHint": "Annual municipal tax"
   },
   "units": {
     "kilometer": "km",
     "mile": "mi",
     "kilometres": "Kilometres",
     "miles": "Miles",
+    "months": "Months",
+    "days": "Days",
     "liter": "L",
     "literPerThousandKm": "L/1000 km"
   },
@@ -136,7 +186,7 @@
     "invalidDate": "Enter a valid date (YYYY-MM-DD)",
     "invalidCost": "Enter a valid, non-negative cost",
     "invalidLiters": "Enter a valid, non-negative liters value",
-    "invalidInterval": "Enter a positive value, or leave it empty"
+    "invalidInterval": "Enter a positive whole number, or leave it empty"
   },
   "states": {
     "loading": "Loading…",
@@ -149,6 +199,9 @@
     "languageEn": "English",
     "languageEs": "Español",
     "preferences": "Preferences",
-    "preferencesEmpty": "More preferences will be available here soon."
+    "preferencesEmpty": "More preferences will be available here soon.",
+    "reminders": "Reminders",
+    "backup": "Backup",
+    "exportData": "Export data"
   }
 }

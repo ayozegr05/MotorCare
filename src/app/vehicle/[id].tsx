@@ -1,10 +1,22 @@
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FormField } from '@/components/form-field';
+import { AppIcon } from '@/components/app-icon';
+import { ComingSoonTag } from '@/components/coming-soon';
+import { DotsIcon } from '@/components/nav-icons';
 import { ScreenHeader } from '@/components/screen-header';
+import { ChevronIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
@@ -16,32 +28,70 @@ import {
   Shadows,
   Spacing,
 } from '@/constants/theme';
-import { getDatabase } from '@/db/database';
+import { OilScheduleCard } from '@/features/maintenance/oil-schedule-card';
+import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
-  oilConfigToFormValues,
-  saveOilMaintenanceConfig,
-  validateOilIntervals,
-  type OilIntervalField,
-  type OilIntervalFormValues,
-} from '@/features/maintenance/oil-intervals';
-import { computeOilSchedule, type OilCriterion } from '@/features/maintenance/oil-schedule';
-import { useOilMaintenance } from '@/features/maintenance/use-maintenance';
-import { archiveVehicle, updateOdometer } from '@/features/vehicles/repository';
-import { formatDistance, parseUserNumber, toCanonicalKm } from '@/features/vehicles/units';
+  filterRecordsByCategory,
+  MAINTENANCE_FILTERS,
+  recordBucket,
+  type RecordBucket,
+} from '@/features/maintenance/record-filter';
+import { oilFilterIncluded } from '@/features/maintenance/types';
+import { useOilMaintenance, useVehicleRecords } from '@/features/maintenance/use-maintenance';
+import { formatDistance } from '@/features/vehicles/units';
 import { useVehicle } from '@/features/vehicles/use-vehicles';
 import type { AppLanguage } from '@/i18n';
-import { formatCalendarDate } from '@/lib/format';
-import { useCallback, useState } from 'react';
+import { formatCalendarDateShort, localCalendarDate } from '@/lib/format';
 
+/** Approved primary icon per record bucket (record rows). */
+const BUCKET_ICONS: Partial<
+  Record<RecordBucket, 'oil' | 'brakes' | 'tires' | 'gear' | 'workshop'>
+> = {
+  oil: 'oil',
+  brakes: 'brakes',
+  tires: 'tires',
+  parts: 'gear',
+  workshop: 'workshop',
+  inspection: 'workshop',
+};
+
+/**
+ * Approved primary icon per visible category tab — the Aceite tab uses the
+ * dedicated oil-drop glyph; the oil-can stays for records and the hero card.
+ * Exactly the five approved tabs; legacy buckets get no icon here.
+ */
+const TAB_ICONS: Partial<
+  Record<RecordBucket, 'oilDrop' | 'brakes' | 'tires' | 'gear' | 'workshop'>
+> = {
+  oil: 'oilDrop',
+  brakes: 'brakes',
+  tires: 'tires',
+  parts: 'gear',
+  workshop: 'workshop',
+};
+
+/** Documentation rows — each document type has its approved icon. */
+const DOC_ICONS = {
+  itv: 'itv',
+  insurance: 'shield',
+  roadTax: 'coins',
+} as const;
+
+/**
+ * Every maintenance category is a scrollable tab (approved change): a "···
+ * Más" overflow made no sense once the row scrolls horizontally.
+ */
+
+/**
+ * Vehicle detail — informative view, never a form (docs/DESIGN.md §3).
+ * All editing lives in the Edit screen reached via the header pencil.
+ */
 export default function VehicleDetailScreen() {
   const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const vehicleId = Number(id);
   const { vehicle, isActive, loading, error, actionError, refresh, setActive } =
     useVehicle(vehicleId);
-  const [odometerInput, setOdometerInput] = useState('');
-  const [odometerError, setOdometerError] = useState<string | null>(null);
-  const [archiveError, setArchiveError] = useState<string | null>(null);
   const {
     config,
     lastOilRecord,
@@ -49,28 +99,56 @@ export default function VehicleDetailScreen() {
     error: oilError,
     refresh: refreshOil,
   } = useOilMaintenance(vehicleId);
-  const [oilValues, setOilValues] = useState<OilIntervalFormValues>({
-    oilChangeKm: '',
-    oilChangeDays: '',
-    levelCheckKm: '',
-    levelCheckDays: '',
-  });
-  const [oilEdited, setOilEdited] = useState(false);
-  const [oilErrors, setOilErrors] = useState<Partial<Record<OilIntervalField, string>>>({});
-  const [oilSaveError, setOilSaveError] = useState<string | null>(null);
-  const [oilSaving, setOilSaving] = useState(false);
+  const {
+    records,
+    loading: recordsLoading,
+    error: recordsError,
+    refresh: refreshRecords,
+  } = useVehicleRecords(vehicleId);
+  const [categoryTab, setCategoryTab] = useState<RecordBucket>('oil');
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
 
-  // The form mirrors persisted config until the user starts typing; after a
-  // save `oilEdited` resets and the fields re-derive from fresh config.
-  const oilFormValues =
-    oilEdited || !vehicle
-      ? oilValues
-      : oilConfigToFormValues(config, vehicle.preferredDistanceUnit);
+  // Category tabs: viewport/content metrics drive the right-edge fade and the
+  // "more categories" chevron; per-tab layouts let a selection scroll itself
+  // fully into view.
+  const tabsRef = useRef<ScrollViewInstance>(null);
+  const tabLayouts = useRef(new Map<RecordBucket, { x: number; width: number }>());
+  const [tabsViewW, setTabsViewW] = useState(0);
+  const [tabsContentW, setTabsContentW] = useState(0);
+  const [tabsScrollX, setTabsScrollX] = useState(0);
+  const tabsOverflow = tabsContentW > tabsViewW + 4;
+  const tabsAtEnd = tabsScrollX + tabsViewW >= tabsContentW - 8;
+  const showTabsEdge = tabsOverflow && !tabsAtEnd;
+  const showTabsEdgeStart = tabsOverflow && tabsScrollX > 8;
 
-  const distanceUnitLabel =
-    vehicle?.preferredDistanceUnit === 'mi' ? t('units.miles') : t('units.kilometres');
-  const today = new Date().toISOString().slice(0, 10);
+  const selectTab = (category: RecordBucket) => {
+    setCategoryTab(category);
+    const layout = tabLayouts.current.get(category);
+    if (!layout || tabsViewW === 0) return;
+    const pad = Spacing.three;
+    let target = tabsScrollX;
+    if (layout.x < tabsScrollX + pad) {
+      target = Math.max(0, layout.x - pad);
+    } else if (layout.x + layout.width > tabsScrollX + tabsViewW - pad) {
+      target = layout.x + layout.width - tabsViewW + pad;
+    }
+    if (target !== tabsScrollX) {
+      tabsRef.current?.scrollTo({ x: target, animated: true });
+    }
+  };
+
+  const scrollTabsForward = () => {
+    tabsRef.current?.scrollTo({ x: tabsScrollX + tabsViewW * 0.75, animated: true });
+  };
+
+  const scrollTabsBackward = () => {
+    tabsRef.current?.scrollTo({
+      x: Math.max(0, tabsScrollX - tabsViewW * 0.75),
+      animated: true,
+    });
+  };
+
+  const today = localCalendarDate();
   const schedule = vehicle
     ? computeOilSchedule({
         vehicle,
@@ -81,124 +159,56 @@ export default function VehicleDetailScreen() {
       })
     : null;
 
-  const scheduleRows = schedule
-    ? (
-        [
-          ['oilChangeKm', t('maintenance.scheduleOilChangeKm'), schedule.oilChangeKm],
-          ['oilChangeDays', t('maintenance.scheduleOilChangeDays'), schedule.oilChangeDays],
-          ['levelCheckKm', t('maintenance.scheduleLevelCheckKm'), schedule.levelCheckKm],
-          ['levelCheckDays', t('maintenance.scheduleLevelCheckDays'), schedule.levelCheckDays],
-        ] as const
-      ).filter((row) => row[2].status !== 'unconfigured')
-    : [];
-
-  const criterionValue = (criterion: OilCriterion): string => {
-    if (!vehicle) return '—';
-    if (criterion.targetKm !== undefined) {
-      return formatDistance(criterion.targetKm, vehicle.preferredDistanceUnit, language);
-    }
-    if (criterion.targetDate !== undefined) {
-      return formatCalendarDate(criterion.targetDate, language);
-    }
-    return '—';
-  };
-
-  const setOil = (field: OilIntervalField, value: string) => {
-    setOilValues({ ...oilFormValues, [field]: value });
-    setOilEdited(true);
-    setOilSaveError(null);
-  };
-
-  const submitOilIntervals = async () => {
-    // Never treat an unloaded/failed config as "empty" — a save here could
-    // wipe existing intervals.
-    if (!vehicle || oilLoading || oilError) return;
-    const validation = validateOilIntervals(oilFormValues, vehicle.preferredDistanceUnit);
-    if (!validation.success) {
-      setOilErrors(
-        Object.fromEntries(
-          Object.keys(validation.errors).map((field) => [field, t('validation.invalidInterval')]),
-        ),
-      );
-      return;
-    }
-    setOilErrors({});
-    setOilSaving(true);
-    try {
-      saveOilMaintenanceConfig(getDatabase(), vehicle.id, validation.data);
-      setOilEdited(false);
-      await refreshOil();
-    } catch (storageError) {
-      // Typed values stay in the fields so the user can retry.
-      console.error('Oil intervals could not be saved', storageError);
-      setOilSaveError(t('maintenance.intervalsSaveError'));
-    } finally {
-      setOilSaving(false);
-    }
-  };
-
-  // Transient validation feedback: clear a stale odometer error whenever the
-  // screen regains focus (e.g. after returning from a successful edit).
-  useFocusEffect(
-    useCallback(() => {
-      setOdometerError(null);
-    }, []),
-  );
-
-  const submitOdometer = async () => {
+  const openMenu = () => {
     if (!vehicle) return;
-    const parsed = parseUserNumber(odometerInput);
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      setOdometerError(t('validation.invalidOdometer'));
-      return;
-    }
-    try {
-      updateOdometer(
-        getDatabase(),
-        vehicle.id,
-        toCanonicalKm(parsed, vehicle.preferredDistanceUnit),
-      );
-      setOdometerError(null);
-      setOdometerInput('');
-      await refresh();
-    } catch (storageError) {
-      // The typed value stays in the field so the user can retry.
-      console.error('Odometer update failed', storageError);
-      setOdometerError(t('vehicles.odometerError'));
-    }
-  };
-
-  const confirmArchive = () => {
-    if (!vehicle) return;
-    Alert.alert(t('vehicles.archiveTitle'), t('vehicles.archiveMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
+    const buttons = [
       {
-        text: t('vehicles.archiveConfirm'),
-        style: 'destructive',
-        onPress: () => {
-          try {
-            archiveVehicle(getDatabase(), vehicle.id);
-            router.back();
-          } catch (storageError) {
-            // Stay on screen and surface a translated, retryable error.
-            console.error('Vehicle archive failed', storageError);
-            setArchiveError(t('vehicles.archiveError'));
-          }
-        },
+        text: t(isActive ? 'vehicles.unsetActive' : 'vehicles.setActive'),
+        onPress: () => setActive(!isActive),
       },
-    ]);
+      {
+        text: t('common.edit'),
+        onPress: () => router.push(`/vehicle/${vehicle.id}/edit`),
+      },
+      { text: t('common.cancel'), style: 'cancel' as const },
+    ];
+    Alert.alert(`${vehicle.make} ${vehicle.model}`, undefined, buttons);
   };
+
+  const headerActions = vehicle ? (
+    <>
+      <Pressable
+        onPress={() => router.push(`/vehicle/${vehicle.id}/edit`)}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.edit')}
+        hitSlop={Spacing.two}
+        style={({ pressed }) => [
+          styles.headerButton,
+          styles.headerEditButton,
+          pressed && styles.pressed,
+        ]}
+      >
+        <AppIcon name="edit" size={26} color={MotorColors.onPetroleum} />
+      </Pressable>
+      <Pressable
+        onPress={openMenu}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.menu')}
+        hitSlop={Spacing.two}
+        style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+      >
+        <DotsIcon direction="vertical" size={20} color={MotorColors.onPetroleum} />
+      </Pressable>
+    </>
+  ) : undefined;
 
   const subtitle = vehicle
-    ? [
-        t(`vehicles.${vehicle.vehicleType}`),
-        String(vehicle.year),
-        vehicle.engine || null,
-        t(`vehicles.fuels.${vehicle.fuelType}`),
-      ]
+    ? [vehicle.engine || null, t(`vehicles.fuels.${vehicle.fuelType}`), String(vehicle.year)]
         .filter(Boolean)
         .join(' · ')
     : undefined;
+
+  const categoryRecords = filterRecordsByCategory(records, categoryTab);
 
   return (
     <ThemedView style={styles.container}>
@@ -209,10 +219,12 @@ export default function VehicleDetailScreen() {
           onBack={router.back}
           title={vehicle ? `${vehicle.make} ${vehicle.model}` : t('vehicles.vehicle')}
           subtitle={subtitle}
+          actions={headerActions}
           leading={
             vehicle ? (
-              <View style={styles.headerIconWrap}>
-                <VehicleIcon variant={vehicle.vehicleType} size={38} tone="white" />
+              <View style={styles.headerLeading}>
+                <VehicleIcon variant={vehicle.vehicleType} size={56} tone="white" />
+                <View style={styles.headerDivider} />
               </View>
             ) : undefined
           }
@@ -225,13 +237,17 @@ export default function VehicleDetailScreen() {
               </View>
             ) : undefined
           }
-        >
-          {vehicle ? (
-            <ThemedText type="smallBold" style={styles.headerOdometer}>
-              {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
-            </ThemedText>
-          ) : null}
-        </ScreenHeader>
+          subtitleTrailing={
+            vehicle ? (
+              <View style={styles.headerOdometerRow}>
+                <AppIcon name="odometer" size={26} color={MotorColors.onPetroleum} />
+                <ThemedText type="smallBold" style={styles.headerOdometer}>
+                  {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+                </ThemedText>
+              </View>
+            ) : undefined
+          }
+        />
         {loading ? (
           <ThemedView style={styles.centered}>
             <ActivityIndicator color={MotorColors.action} size="large" />
@@ -273,49 +289,136 @@ export default function VehicleDetailScreen() {
               </View>
             ) : null}
 
-            <View style={styles.card}>
-              <FormField
-                label={t('vehicles.updateOdometer')}
-                value={odometerInput}
-                onChangeText={(v) => {
-                  setOdometerInput(v);
-                  setOdometerError(null);
-                }}
-                keyboardType="decimal-pad"
-                placeholder={
-                  vehicle.preferredDistanceUnit === 'mi' ? t('units.miles') : t('units.kilometres')
-                }
-                error={odometerError}
-              />
-              <Pressable
-                onPress={submitOdometer}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              >
-                <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                  {t('vehicles.updateOdometer')}
-                </ThemedText>
-              </Pressable>
-            </View>
+            <OilScheduleCard
+              vehicle={vehicle}
+              schedule={schedule}
+              loading={oilLoading}
+              error={oilError}
+              onRetry={refreshOil}
+              language={language}
+              config={config}
+              variant="featured"
+              today={today}
+              footer={
+                isActive ? (
+                  <Pressable
+                    onPress={() => router.push(`/maintenance/new?vehicleId=${vehicle.id}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('maintenance.registerChange')}
+                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                  >
+                    <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                      {t('maintenance.registerChange')}
+                    </ThemedText>
+                  </Pressable>
+                ) : undefined
+              }
+            />
 
             <View style={styles.card}>
-              <ThemedText type="smallBold" style={styles.cardHeading}>
-                {t('maintenance.oilScheduleTitle')}
-              </ThemedText>
-              {oilLoading ? (
+              <View style={styles.cardTitleRow}>
+                <AppIcon name="wrench" size={36} />
+                <ThemedText type="default" style={styles.sectionHeading}>
+                  {t('maintenance.title')}
+                </ThemedText>
+              </View>
+              <View>
+                <ScrollView
+                  ref={tabsRef}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.tabs}
+                  scrollEventThrottle={16}
+                  onLayout={(e) => setTabsViewW(e.nativeEvent.layout.width)}
+                  onContentSizeChange={(w) => setTabsContentW(w)}
+                  onScroll={(e) => setTabsScrollX(e.nativeEvent.contentOffset.x)}
+                >
+                  {MAINTENANCE_FILTERS.map((category) => {
+                    const selected = category === categoryTab;
+                    const tint = selected ? MotorColors.action : MotorColors.textSecondary;
+                    return (
+                      <Pressable
+                        key={category}
+                        onPress={() => selectTab(category)}
+                        onLayout={(e) =>
+                          tabLayouts.current.set(category, {
+                            x: e.nativeEvent.layout.x,
+                            width: e.nativeEvent.layout.width,
+                          })
+                        }
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        style={({ pressed }) => [
+                          styles.tab,
+                          selected && styles.tabSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        {TAB_ICONS[category] ? (
+                          <AppIcon name={TAB_ICONS[category]!} size={26} color={tint} />
+                        ) : null}
+                        <ThemedText
+                          type="smallBold"
+                          style={[styles.tabText, selected && styles.tabTextSelected]}
+                        >
+                          {t(`maintenance.categories.${category}`)}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+                {showTabsEdgeStart ? (
+                  <View style={[styles.tabsEdge, styles.tabsEdgeLeft]} pointerEvents="box-none">
+                    <View style={styles.tabsFade} pointerEvents="none">
+                      {[1, 0.7, 0.35, 0].map((opacity) => (
+                        <View key={opacity} style={[styles.tabsFadeSegment, { opacity }]} />
+                      ))}
+                    </View>
+                    <Pressable
+                      onPress={scrollTabsBackward}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('maintenance.previousCategories')}
+                      style={({ pressed }) => [
+                        styles.tabsChevron,
+                        styles.tabsChevronLeft,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <View style={styles.tabsChevronMirrored}>
+                        <ChevronIcon size={22} color={MotorColors.action} />
+                      </View>
+                    </Pressable>
+                  </View>
+                ) : null}
+                {showTabsEdge ? (
+                  <View style={styles.tabsEdge} pointerEvents="box-none">
+                    <View style={styles.tabsFade} pointerEvents="none">
+                      {[0, 0.35, 0.7, 1].map((opacity) => (
+                        <View key={opacity} style={[styles.tabsFadeSegment, { opacity }]} />
+                      ))}
+                    </View>
+                    <Pressable
+                      onPress={scrollTabsForward}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('maintenance.moreCategories')}
+                      style={({ pressed }) => [styles.tabsChevron, pressed && styles.pressed]}
+                    >
+                      <ChevronIcon size={22} color={MotorColors.action} />
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+              {recordsLoading ? (
                 <View style={styles.cardLoading}>
                   <ActivityIndicator color={MotorColors.action} size="small" />
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t('states.loading')}
-                  </ThemedText>
                 </View>
-              ) : oilError ? (
+              ) : recordsError ? (
                 <View style={styles.cardLoading}>
                   <ThemedText type="small" style={styles.errorText}>
-                    {t('maintenance.intervalsLoadError')}
+                    {t('maintenance.loadError')}
                   </ThemedText>
                   <Pressable
-                    onPress={refreshOil}
+                    onPress={refreshRecords}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                   >
@@ -324,152 +427,122 @@ export default function VehicleDetailScreen() {
                     </ThemedText>
                   </Pressable>
                 </View>
-              ) : scheduleRows.length === 0 ? (
+              ) : categoryRecords.length === 0 ? (
                 <ThemedText type="small" themeColor="textSecondary">
-                  {t('maintenance.scheduleNotConfigured')}
+                  {t('maintenance.noRecordsInCategory')}
                 </ThemedText>
               ) : (
-                <View style={styles.scheduleList}>
-                  {scheduleRows.map(([key, label, criterion]) => (
-                    <View key={key} style={styles.scheduleRow}>
-                      <ThemedText
-                        type="small"
-                        themeColor="textSecondary"
-                        style={styles.scheduleLabel}
+                categoryRecords.map((record) => (
+                  <View key={record.id}>
+                    <View style={styles.recordRow}>
+                      <Pressable
+                        onPress={() => router.push(`/maintenance/${record.id}`)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('maintenance.openRecord')}
+                        style={({ pressed }) => [styles.recordOpen, pressed && styles.pressed]}
                       >
-                        {label}
-                      </ThemedText>
-                      <View style={styles.scheduleValueWrap}>
-                        <ThemedText type="smallBold">{criterionValue(criterion)}</ThemedText>
-                        {criterion.status === 'ok' ? (
-                          <View style={[styles.statusChip, styles.statusOkBg]}>
-                            <ThemedText type="smallBold" style={styles.statusOkText}>
-                              {t('maintenance.statusOk')}
-                            </ThemedText>
-                          </View>
-                        ) : null}
-                        {criterion.status === 'due' ? (
-                          <View style={[styles.statusChip, styles.statusDueBg]}>
-                            <ThemedText type="smallBold" style={styles.statusDueText}>
-                              {t('maintenance.statusDue')}
-                            </ThemedText>
-                          </View>
-                        ) : null}
-                      </View>
+                        <View style={styles.recordIcon}>
+                          {BUCKET_ICONS[recordBucket(record)] ? (
+                            <AppIcon name={BUCKET_ICONS[recordBucket(record)]!} size={36} />
+                          ) : (
+                            <AppIcon name="wrench" size={36} />
+                          )}
+                        </View>
+                        <View style={styles.recordTexts}>
+                          <ThemedText type="smallBold" numberOfLines={1}>
+                            {t(`maintenance.categories.${recordBucket(record)}`)}
+                          </ThemedText>
+                          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                            {[
+                              formatCalendarDateShort(record.performedAt, language),
+                              record.oil?.oilType ?? null,
+                              record.odometerKm !== null
+                                ? formatDistance(
+                                    record.odometerKm,
+                                    vehicle.preferredDistanceUnit,
+                                    language,
+                                  )
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </ThemedText>
+                        </View>
+                      </Pressable>
                     </View>
-                  ))}
-                  {scheduleRows.some((row) => row[2].status === 'unknown') ? (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {t('maintenance.scheduleNoBaseline')}
-                    </ThemedText>
-                  ) : null}
-                </View>
+                    {record.category === 'oil' && oilFilterIncluded(record.oil) ? (
+                      <View style={[styles.recordRow, styles.filterRow]}>
+                        <View style={styles.recordOpen}>
+                          <View style={styles.recordIcon}>
+                            <AppIcon name="oilFilter" size={26} />
+                          </View>
+                          <View style={styles.recordTexts}>
+                            <View style={styles.filterLine}>
+                              <ThemedText type="smallBold" numberOfLines={1}>
+                                {t('maintenance.oilFilter')}
+                              </ThemedText>
+                              <View style={styles.filterBadge}>
+                                <ThemedText
+                                  type="smallBold"
+                                  style={styles.filterIncludedText}
+                                  numberOfLines={1}
+                                >
+                                  {t('maintenance.filterIncluded')}
+                                </ThemedText>
+                              </View>
+                            </View>
+                          </View>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ))
               )}
-
-              {!oilLoading && !oilError ? (
-                <>
-                  <View style={styles.divider} />
-
-                  <FormField
-                    label={t('maintenance.intervalOilChangeKm', { unit: distanceUnitLabel })}
-                    value={oilFormValues.oilChangeKm}
-                    onChangeText={(v) => setOil('oilChangeKm', v)}
-                    keyboardType="decimal-pad"
-                    error={oilErrors.oilChangeKm ?? null}
-                  />
-                  <FormField
-                    label={t('maintenance.intervalOilChangeDays')}
-                    value={oilFormValues.oilChangeDays}
-                    onChangeText={(v) => setOil('oilChangeDays', v)}
-                    keyboardType="number-pad"
-                    error={oilErrors.oilChangeDays ?? null}
-                  />
-                  <FormField
-                    label={t('maintenance.intervalLevelCheckKm', { unit: distanceUnitLabel })}
-                    value={oilFormValues.levelCheckKm}
-                    onChangeText={(v) => setOil('levelCheckKm', v)}
-                    keyboardType="decimal-pad"
-                    error={oilErrors.levelCheckKm ?? null}
-                  />
-                  <FormField
-                    label={t('maintenance.intervalLevelCheckDays')}
-                    value={oilFormValues.levelCheckDays}
-                    onChangeText={(v) => setOil('levelCheckDays', v)}
-                    keyboardType="number-pad"
-                    error={oilErrors.levelCheckDays ?? null}
-                  />
-                  {oilSaveError ? (
-                    <ThemedText type="small" style={styles.errorText}>
-                      {oilSaveError}
-                    </ThemedText>
-                  ) : null}
-                  <Pressable
-                    onPress={submitOilIntervals}
-                    disabled={oilSaving}
-                    accessibilityRole="button"
-                    accessibilityState={{ busy: oilSaving }}
-                    style={({ pressed }) => [
-                      styles.primaryButton,
-                      pressed && styles.pressed,
-                      oilSaving && styles.submitDisabled,
-                    ]}
-                  >
-                    {oilSaving ? (
-                      <ActivityIndicator color={MotorColors.surface} size="small" />
-                    ) : (
-                      <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                        {t('maintenance.intervalsSave')}
-                      </ThemedText>
-                    )}
-                  </Pressable>
-                </>
-              ) : null}
+              <Pressable
+                onPress={() => router.push(`/maintenance/vehicle/${vehicle.id}`)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.historyLink, pressed && styles.pressed]}
+              >
+                <AppIcon name="history" size={24} color={MotorColors.action} />
+                <ThemedText type="smallBold" style={styles.historyText}>
+                  {t('maintenance.viewHistory')}
+                </ThemedText>
+                <ChevronIcon size={18} color={MotorColors.action} />
+              </Pressable>
             </View>
 
             <View style={styles.card}>
-              {!isActive ? (
-                <Pressable
-                  onPress={setActive}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.setActiveButton,
-                    pressed && styles.setActivePressed,
-                  ]}
-                >
-                  <ThemedText type="smallBold" style={styles.setActiveText}>
-                    {t('vehicles.setActive')}
-                  </ThemedText>
-                </Pressable>
-              ) : null}
-              {actionError ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {t('vehicles.setActiveError')}
+              <View style={styles.cardTitleRow}>
+                <AppIcon name="document" size={36} />
+                <ThemedText type="default" style={styles.sectionHeading}>
+                  {t('vehicles.docsTitle')}
                 </ThemedText>
-              ) : null}
-              {archiveError ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  {archiveError}
-                </ThemedText>
-              ) : null}
-              <Pressable
-                onPress={() => router.push(`/vehicle/${vehicle.id}/edit`)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
-              >
-                <ThemedText type="smallBold" style={styles.editButtonText}>
-                  {t('common.edit')}
-                </ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={confirmArchive}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.archiveButton, pressed && styles.pressed]}
-              >
-                <ThemedText type="smallBold" style={styles.archiveText}>
-                  {t('vehicles.archive')}
-                </ThemedText>
-              </Pressable>
+              </View>
+              {(
+                [
+                  ['vehicles.itv', 'vehicles.itvHint', 'itv'],
+                  ['vehicles.insurance', 'vehicles.insuranceHint', 'insurance'],
+                  ['vehicles.roadTax', 'vehicles.roadTaxHint', 'roadTax'],
+                ] as const
+              ).map(([labelKey, hintKey, glyph]) => (
+                <View key={labelKey} style={styles.docRow} accessibilityState={{ disabled: true }}>
+                  <AppIcon name={DOC_ICONS[glyph]} size={26} />
+                  <View style={styles.recordTexts}>
+                    <ThemedText type="smallBold">{t(labelKey)}</ThemedText>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {t(hintKey)}
+                    </ThemedText>
+                  </View>
+                  <ComingSoonTag />
+                </View>
+              ))}
             </View>
+
+            {actionError ? (
+              <ThemedText type="small" style={styles.errorText}>
+                {t('vehicles.setActiveError')}
+              </ThemedText>
+            ) : null}
           </ScrollView>
         )}
       </SafeAreaView>
@@ -504,16 +577,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three,
   },
-  headerIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: Radii.card,
-    backgroundColor: `${MotorColors.onPetroleum}1F`,
+  headerLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    alignSelf: 'stretch',
+  },
+  headerDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+    backgroundColor: `${MotorColors.onPetroleum}40`,
+  },
+  headerButton: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    borderRadius: Radii.medium,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Pencil sits right next to the ⋮ menu, per the approved mockup. */
+  headerEditButton: {
+    marginRight: -Spacing.three,
+  },
   headerBadge: {
-    borderRadius: Radii.medium,
+    borderRadius: 999,
     backgroundColor: MotorColors.action,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
@@ -523,10 +610,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: 0.5,
   },
+  headerOdometerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
   headerOdometer: {
     color: MotorColors.onPetroleum,
     fontSize: 16,
-    marginTop: Spacing.one,
   },
   card: {
     backgroundColor: MotorColors.surface,
@@ -537,8 +628,153 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...Shadows.card,
   },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
   cardHeading: {
     color: MotorColors.text,
+  },
+  sectionHeading: {
+    color: MotorColors.text,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  cardLoading: {
+    gap: Spacing.two,
+  },
+  tabs: {
+    flexDirection: 'row',
+    gap: Spacing.one,
+    marginTop: -Spacing.two,
+    paddingBottom: Spacing.half,
+  },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    borderRadius: Radii.medium,
+    paddingHorizontal: 6,
+    paddingVertical: Spacing.two,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabSelected: {
+    borderBottomColor: MotorColors.action,
+  },
+  tabText: {
+    color: MotorColors.textSecondary,
+    fontSize: 13,
+  },
+  tabTextSelected: {
+    color: MotorColors.action,
+  },
+  /** Right-edge overlay: surface-colour fade segments + "more tabs" chevron. */
+  tabsEdge: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tabsEdgeLeft: {
+    left: 0,
+    right: undefined,
+  },
+  tabsFade: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+  },
+  tabsFadeSegment: {
+    flex: 1,
+    backgroundColor: MotorColors.surface,
+  },
+  tabsChevron: {
+    position: 'absolute',
+    right: 0,
+    width: MinTouchTarget,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: Spacing.one,
+  },
+  tabsChevronLeft: {
+    left: 0,
+    right: undefined,
+  },
+  tabsChevronMirrored: {
+    transform: [{ scaleX: -1 }],
+  },
+  recordRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+    paddingVertical: Spacing.one,
+    marginLeft: Spacing.three,
+  },
+  /** Companion row sits slightly nested under its parent oil record. */
+  filterRow: {
+    marginLeft: Spacing.three + Spacing.two,
+  },
+  /** "Filtro de aceite" label + pale-green "included" badge on one line. */
+  filterLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  filterBadge: {
+    backgroundColor: '#DFF1EC',
+    borderRadius: Radii.small,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    flexShrink: 1,
+  },
+  /** Teal "included" state for the oil-filter companion row. */
+  filterIncludedText: {
+    color: MotorColors.action,
+    fontSize: 12,
+  },
+  recordOpen: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
+  /** Aligns the icon's centre with the record title's first text line. */
+  recordIcon: {
+    height: 20,
+    width: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordTexts: {
+    flex: 1,
+    gap: 2,
+  },
+  historyLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: MinTouchTarget,
+    marginTop: -Spacing.two,
+    marginLeft: Spacing.three,
+  },
+  historyText: {
+    color: MotorColors.action,
+    fontSize: 15,
+  },
+  docRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.one,
   },
   primaryButton: {
     backgroundColor: MotorColors.action,
@@ -552,89 +788,7 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
-  },
-  setActiveButton: {
-    borderRadius: Radii.medium,
-    borderWidth: 1,
-    borderColor: MotorColors.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: MinTouchTarget,
-  },
-  setActivePressed: {
-    backgroundColor: `${MotorColors.action}1F`,
-  },
-  setActiveText: {
-    color: MotorColors.action,
-  },
-  editButton: {
-    borderRadius: Radii.medium,
-    borderWidth: 1,
-    borderColor: MotorColors.border,
-    backgroundColor: MotorColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: MinTouchTarget,
-  },
-  editButtonText: {
-    color: MotorColors.text,
-  },
-  archiveButton: {
-    borderRadius: Radii.medium,
-    backgroundColor: MotorColors.errorSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: MinTouchTarget,
-  },
-  archiveText: {
-    color: MotorColors.error,
-  },
-  scheduleList: {
-    gap: Spacing.two,
-  },
-  cardLoading: {
-    gap: Spacing.two,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  scheduleLabel: {
-    flexShrink: 1,
-  },
-  scheduleValueWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  statusChip: {
-    borderRadius: Radii.medium,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
-  },
-  statusOkBg: {
-    backgroundColor: `${MotorColors.action}1F`,
-  },
-  statusOkText: {
-    color: MotorColors.action,
-    fontSize: 12,
-  },
-  statusDueBg: {
-    backgroundColor: MotorColors.errorSurface,
-  },
-  statusDueText: {
-    color: MotorColors.error,
-    fontSize: 12,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: MotorColors.border,
-  },
-  submitDisabled: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   errorText: {
     color: MotorColors.error,

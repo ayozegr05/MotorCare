@@ -27,10 +27,26 @@ export interface MaintenanceFormValues {
   odometer: string;
   cost: string;
   provider: string;
+  /**
+   * Workshop choice — only meaningful for `parts`. Three states: `true` = done
+   * at a workshop, `false` = DIY, `null` = not specified (default; a legacy
+   * NULL stays NULL until the user explicitly picks an option).
+   */
+  atWorkshop: boolean | null;
   notes: string;
   /** Oil-change fields — only validated when category is `oil`. */
   oilType: string;
+  /**
+   * Legacy oil filter reference. The form no longer renders an input for it;
+   * when editing a legacy record it is carried verbatim so saving never
+   * loses the stored text. Concrete filters are tracked as `parts` records.
+   */
   oilFilter: string;
+  /**
+   * "Oil filter included" checkbox — the only filter input the form offers.
+   * Checked = included in this change, unchecked = not included.
+   */
+  oilFilterIncluded: boolean;
   oilLiters: string;
 }
 
@@ -84,7 +100,9 @@ export function validateMaintenanceInput(
 ): MaintenanceValidation {
   const errors: Partial<Record<MaintenanceField, MaintenanceFieldError>> = {};
 
-  if (!isMember(values.category, MAINTENANCE_CATEGORIES)) {
+  // `other` is not offered for new records but stays selectable when editing a
+  // legacy row, so saving it never forces a silent recategorization.
+  if (!isMember(values.category, [...MAINTENANCE_CATEGORIES, 'other'])) {
     errors.category = 'invalidCategory';
   }
 
@@ -144,11 +162,15 @@ export function validateMaintenanceInput(
       odometerKm,
       cost,
       provider: normalizeOptional(values.provider),
+      atWorkshop: values.category === 'parts' ? values.atWorkshop : null,
       notes: normalizeOptional(values.notes),
       oil: isOil
         ? {
             oilType: normalizeOptional(values.oilType),
+            // Legacy text passes through untouched — the checkbox is the only
+            // filter input, and saving an old record must not lose it.
             oilFilter: normalizeOptional(values.oilFilter),
+            oilFilterIncluded: values.oilFilterIncluded,
             liters,
           }
         : null,
@@ -174,9 +196,18 @@ export function maintenanceRecordToFormValues(
         : convertOdometerText(String(record.odometerKm), 'km', distanceUnit),
     cost: record.cost === null ? '' : String(record.cost),
     provider: record.provider ?? '',
+    // Three states preserved verbatim — a stored NULL pre-fills "not
+    // specified" instead of collapsing to DIY.
+    atWorkshop: record.atWorkshop,
     notes: record.notes ?? '',
     oilType: record.oil?.oilType ?? '',
+    // Carried verbatim so saving preserves any legacy filter reference.
     oilFilter: record.oil?.oilFilter ?? '',
+    // Checked when the flag says so, or when a pre-flag legacy record still
+    // carries a filter reference. An explicit stored false stays unchecked.
+    oilFilterIncluded:
+      record.oil?.oilFilterIncluded ??
+      (record.oil?.oilFilter != null && record.oil.oilFilter !== ''),
     oilLiters: record.oil?.liters == null ? '' : String(record.oil.liters),
   };
 }

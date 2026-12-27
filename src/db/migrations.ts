@@ -114,6 +114,34 @@ export const migrations: Migration[] = [
       )`,
     ],
   },
+  {
+    id: 5,
+    name: 'add_maintenance_at_workshop',
+    statements: [
+      `ALTER TABLE maintenance_records
+        ADD COLUMN at_workshop INTEGER CHECK (
+          at_workshop IS NULL OR at_workshop IN (0, 1)
+        )`,
+    ],
+  },
+  {
+    id: 6,
+    name: 'add_oil_filter_included',
+    statements: [
+      `ALTER TABLE maintenance_oil_details
+        ADD COLUMN oil_filter_included INTEGER CHECK (
+          oil_filter_included IS NULL OR oil_filter_included IN (0, 1)
+        )`,
+    ],
+  },
+  {
+    id: 7,
+    name: 'add_vehicle_oil_type',
+    statements: [
+      `ALTER TABLE vehicle_oil_maintenance
+        ADD COLUMN oil_type TEXT`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

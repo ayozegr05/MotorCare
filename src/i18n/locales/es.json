@@ -9,7 +9,11 @@
     "delete": "Eliminar",
     "edit": "Editar",
     "back": "Atrás",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "menu": "Menú",
+    "comingSoon": "Próximamente",
+    "yes": "Sí",
+    "no": "No"
   },
   "garage": {
     "title": "Garaje",
@@ -18,12 +22,12 @@
     "emptyTitle": "Aún no hay vehículos",
     "emptyDescription": "Añade tu primer coche o moto para empezar a controlar aceite, mantenimiento y gastos.",
     "loadError": "No se pudieron cargar tus vehículos.",
-    "openSettings": "Abrir ajustes"
+    "openMenu": "Menú de la app"
   },
   "nav": {
     "vehicles": "Vehículos",
     "maintenance": "Mantenimiento",
-    "more": "Más"
+    "reminders": "Recordatorios"
   },
   "maintenance": {
     "title": "Mantenimiento",
@@ -39,6 +43,7 @@
     "deleteError": "No se pudo eliminar el registro. Inténtalo de nuevo.",
     "emptyTitle": "Aún no hay mantenimientos",
     "emptyBody": "Registra cambios de aceite, frenos, neumáticos y más para este vehículo.",
+    "selectVehicle": "Seleccionar vehículo",
     "noActiveTitle": "Sin vehículo activo",
     "noActiveBody": "Elige un vehículo activo en el garaje para ver y registrar su mantenimiento.",
     "goToGarage": "Ir al garaje",
@@ -49,11 +54,18 @@
     "odometer": "Odómetro ({{unit}})",
     "cost": "Coste",
     "provider": "Proveedor / taller",
+    "atWorkshop": "Cambiado en taller",
+    "atWorkshopChoices": {
+      "workshop": "En taller",
+      "self": "Por cuenta propia",
+      "unset": "Sin indicar"
+    },
     "notes": "Notas",
     "sectionDetails": "Detalles (opcional)",
     "sectionOil": "Cambio de aceite",
     "oilType": "Tipo / viscosidad del aceite",
     "oilFilter": "Filtro de aceite",
+    "oilFilterIncluded": "Filtro de aceite incluido",
     "oilLiters": "Litros (L)",
     "oilScheduleTitle": "Mantenimiento de aceite",
     "scheduleOilChangeKm": "Próximo cambio de aceite",
@@ -64,10 +76,22 @@
     "scheduleNoBaseline": "Registra un cambio de aceite para ver proyecciones.",
     "statusOk": "Al día",
     "statusDue": "Vencido",
+    "nextMaintenance": "Próximo mantenimiento",
+    "levelCheck": "Revisión de nivel",
+    "remaining": "Faltan {{value}}",
+    "nextAtKm": "A los {{value}}",
+    "remainingDays_one": "Falta {{count}} día",
+    "remainingDays_other": "Faltan {{count}} días",
+    "intervalEvery": "Cambio: cada {{value}}",
+    "intervalEveryDays_one": "Cambio: cada {{count}} día",
+    "intervalEveryDays_other": "Cambio: cada {{count}} días",
+    "levelCheckEvery": "Revisión de nivel: cada {{value}}",
+    "levelCheckEveryDays_one": "Revisión de nivel: cada {{count}} día",
+    "levelCheckEveryDays_other": "Revisión de nivel: cada {{count}} días",
+    "filterIncluded": "✓ Incluido en el cambio",
     "intervalOilChangeKm": "Cambio de aceite cada ({{unit}})",
-    "intervalOilChangeDays": "Cambio de aceite cada (días)",
-    "intervalLevelCheckKm": "Revisión de nivel cada ({{unit}})",
-    "intervalLevelCheckDays": "Revisión de nivel cada (días)",
+    "intervalOilChangeTime": "Cambio de aceite cada:",
+    "intervalLevelCheckTime": "Revisión de nivel cada:",
     "intervalsSave": "Guardar intervalos",
     "intervalsSaveError": "No se han podido guardar los intervalos. Inténtalo de nuevo.",
     "intervalsLoadError": "No se han podido cargar los intervalos de aceite.",
@@ -76,12 +100,28 @@
       "brakes": "Frenos",
       "tires": "Neumáticos",
       "parts": "Piezas",
+      "workshop": "Taller",
       "inspection": "Inspección",
       "other": "Otro"
-    }
+    },
+    "registerChange": "Registrar cambio",
+    "viewHistory": "Ver historial",
+    "editRecord": "Editar registro",
+    "openRecord": "Abrir registro",
+    "moreCategories": "Más categorías",
+    "previousCategories": "Categorías anteriores",
+    "filterAll": "Todas",
+    "more": "Más",
+    "noRecordsInCategory": "Sin registros en esta categoría.",
+    "intervalsSectionTitle": "Mantenimiento de aceite",
+    "dateSelect": "Seleccionar fecha",
+    "datePickerLabel": "Abrir calendario",
+    "dateManualLabel": "Introducir fecha manualmente (AAAA-MM-DD)",
+    "datePlaceholder": "AAAA-MM-DD"
   },
   "vehicles": {
     "vehicle": "Vehículo",
+    "sectionVehicleData": "Datos del vehículo",
     "sectionFuelDistance": "Combustible y distancia",
     "type": "Tipo de vehículo",
     "car": "Coche",
@@ -91,22 +131,23 @@
     "year": "Año",
     "engine": "Motor",
     "fuelType": "Combustible",
-    "currentOdometer": "Odómetro actual",
+    "vehicleKilometres": "Kilómetros del vehículo",
+    "vehicleMiles": "Millas del vehículo",
     "distanceUnit": "Unidad de distancia",
     "notes": "Notas",
-    "createTitle": "Añadir vehículo",
+    "createTitle": "Nuevo vehículo",
     "editTitle": "Editar vehículo",
     "active": "Activo",
     "setActive": "Marcar como activo",
+    "unsetActive": "Quitar como activo",
     "updateOdometer": "Actualizar odómetro",
-    "archive": "Archivar vehículo",
-    "archiveTitle": "¿Archivar vehículo?",
-    "archiveMessage": "El vehículo se ocultará del garaje. Sus datos guardados y su historial futuro se conservarán.",
-    "archiveConfirm": "Archivar",
+    "delete": "Eliminar vehículo",
+    "deleteTitle": "¿Eliminar vehículo?",
+    "deleteMessage": "El vehículo dejará de aparecer en el garaje y en el mantenimiento. Esta acción no se puede deshacer.",
     "notFound": "Vehículo no encontrado",
     "saveError": "No se pudo guardar el vehículo. Inténtalo de nuevo.",
     "odometerError": "No se pudo actualizar el odómetro. Inténtalo de nuevo.",
-    "archiveError": "No se pudo archivar el vehículo. Inténtalo de nuevo.",
+    "deleteError": "No se pudo eliminar el vehículo. Inténtalo de nuevo.",
     "setActiveError": "No se pudo guardar el vehículo activo. Inténtalo de nuevo.",
     "fuels": {
       "petrol": "Gasolina",
@@ -115,13 +156,22 @@
       "electric": "Eléctrico",
       "other": "Otro",
       "unknown": "Desconocido"
-    }
+    },
+    "docsTitle": "Documentación y vencimientos",
+    "itv": "ITV",
+    "itvHint": "Inspección técnica del vehículo",
+    "insurance": "Seguro",
+    "insuranceHint": "Póliza y renovación",
+    "roadTax": "Impuesto de circulación",
+    "roadTaxHint": "Tasa municipal anual"
   },
   "units": {
     "kilometer": "km",
     "mile": "mi",
     "kilometres": "Kilómetros",
     "miles": "Millas",
+    "months": "Meses",
+    "days": "Días",
     "liter": "L",
     "literPerThousandKm": "L/1000 km"
   },
@@ -136,7 +186,7 @@
     "invalidDate": "Introduce una fecha válida (AAAA-MM-DD)",
     "invalidCost": "Introduce un coste válido y no negativo",
     "invalidLiters": "Introduce un valor de litros válido y no negativo",
-    "invalidInterval": "Introduce un valor positivo o déjalo vacío"
+    "invalidInterval": "Introduce un número entero positivo o déjalo vacío"
   },
   "states": {
     "loading": "Cargando…",
@@ -149,6 +199,9 @@
     "languageEn": "English",
     "languageEs": "Español",
     "preferences": "Preferencias",
-    "preferencesEmpty": "Aquí habrá más preferencias próximamente."
+    "preferencesEmpty": "Aquí habrá más preferencias próximamente.",
+    "reminders": "Recordatorios",
+    "backup": "Copia de seguridad",
+    "exportData": "Exportar datos"
   }
 }

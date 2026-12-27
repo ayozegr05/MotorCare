@@ -30,26 +30,35 @@ interface MaintenanceRow {
   odometer_km: number | null;
   cost: number | null;
   provider: string | null;
+  /** Workshop flag; null for non-parts records and pre-migration rows. */
+  at_workshop: number | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
   /** Joined from maintenance_oil_details; null when the record has none. */
   oil_type: string | null;
   oil_filter: string | null;
+  oil_filter_included: number | null;
   liters: number | null;
 }
 
 const COLUMNS = `id, vehicle_id, category, performed_at, odometer_km, cost,
-  provider, notes, created_at, updated_at,
-  d.oil_type, d.oil_filter, d.liters`;
+  provider, at_workshop, notes, created_at, updated_at,
+  d.oil_type, d.oil_filter, d.oil_filter_included, d.liters`;
 
 function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
   const oil: OilDetails | null =
     row.category === 'oil' &&
     ((row.oil_type ?? null) !== null ||
       (row.oil_filter ?? null) !== null ||
+      (row.oil_filter_included ?? null) !== null ||
       (row.liters ?? null) !== null)
-      ? { oilType: row.oil_type, oilFilter: row.oil_filter, liters: row.liters }
+      ? {
+          oilType: row.oil_type,
+          oilFilter: row.oil_filter,
+          oilFilterIncluded: row.oil_filter_included == null ? null : row.oil_filter_included === 1,
+          liters: row.liters,
+        }
       : null;
   return {
     id: row.id,
@@ -59,6 +68,7 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
     odometerKm: row.odometer_km,
     cost: row.cost,
     provider: row.provider,
+    atWorkshop: row.at_workshop == null ? null : row.at_workshop === 1,
     notes: row.notes,
     oil,
     createdAt: row.created_at,
@@ -71,7 +81,13 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
  * all-null oil object means "no oil data" and leaves the table untouched.
  */
 function hasOilData(oil: OilDetails | null | undefined): oil is OilDetails {
-  return !!oil && (oil.oilType !== null || oil.oilFilter !== null || oil.liters !== null);
+  return (
+    !!oil &&
+    (oil.oilType !== null ||
+      oil.oilFilter !== null ||
+      oil.oilFilterIncluded !== null ||
+      oil.liters !== null)
+  );
 }
 
 /**
@@ -89,11 +105,55 @@ function writeOilDetails(
   db.runSync('DELETE FROM maintenance_oil_details WHERE record_id = ?', [recordId]);
   if (category === 'oil' && hasOilData(oil)) {
     db.runSync(
-      `INSERT INTO maintenance_oil_details (record_id, oil_type, oil_filter, liters)
-       VALUES (?, ?, ?, ?)`,
-      [recordId, oil.oilType, oil.oilFilter, oil.liters],
+      `INSERT INTO maintenance_oil_details
+        (record_id, oil_type, oil_filter, oil_filter_included, liters)
+       VALUES (?, ?, ?, ?, ?)`,
+      [
+        recordId,
+        oil.oilType,
+        oil.oilFilter,
+        oil.oilFilterIncluded === null ? null : oil.oilFilterIncluded ? 1 : 0,
+        oil.liters,
+      ],
     );
   }
+}
+
+/**
+ * Raises the vehicle's odometer to the record's mileage — monotonic only:
+ * an equal or lower record odometer never shrinks `vehicles.odometer_km`.
+ * Runs inside the caller's transaction so a failure rolls the whole write
+ * back together with the maintenance row.
+ */
+function syncVehicleOdometer(
+  db: MaintenanceDatabase,
+  vehicleId: number,
+  odometerKm: number | null,
+  now: string,
+): void {
+  if (odometerKm === null) {
+    return;
+  }
+  db.runSync(
+    'UPDATE vehicles SET odometer_km = ?, updated_at = ? WHERE id = ? AND odometer_km < ?',
+    [odometerKm, now, vehicleId, odometerKm],
+  );
+}
+
+/**
+ * Same invariant as `writeOilDetails` for the workshop flag: the column only
+ * carries meaning for `parts` records, so the persistence layer nulls it for
+ * every other category instead of trusting callers.
+ */
+function toAtWorkshop(
+  category: MaintenanceRecord['category'],
+  atWorkshop: boolean | null | undefined,
+): number | null {
+  // parts: 1 = workshop did it, 0 = DIY, null = not specified (a legacy NULL
+  // is preserved — only an explicit choice writes 0 or 1). Other categories
+  // always store null: the column carries no meaning for them.
+  if (category !== 'parts') return null;
+  return atWorkshop === true ? 1 : atWorkshop === false ? 0 : null;
 }
 
 /** Records of one vehicle, most recent maintenance first. */
@@ -153,8 +213,8 @@ export function createMaintenanceRecord(
     const result = db.runSync(
       `INSERT INTO maintenance_records (
         vehicle_id, category, performed_at, odometer_km, cost,
-        provider, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        provider, at_workshop, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         record.vehicleId,
         record.category,
@@ -162,6 +222,7 @@ export function createMaintenanceRecord(
         record.odometerKm,
         record.cost,
         record.provider,
+        toAtWorkshop(record.category, record.atWorkshop),
         record.notes,
         now,
         now,
@@ -169,6 +230,9 @@ export function createMaintenanceRecord(
     );
     writeOilDetails(db, result.lastInsertRowId, record.category, record.oil);
     created = getMaintenanceRecordById(db, result.lastInsertRowId);
+    if (created) {
+      syncVehicleOdometer(db, created.vehicleId, record.odometerKm, now);
+    }
   });
   if (!created) {
     throw new Error('Maintenance record insert did not return a row');
@@ -194,7 +258,7 @@ export function updateMaintenanceRecord(
     db.runSync(
       `UPDATE maintenance_records SET
         category = ?, performed_at = ?, odometer_km = ?, cost = ?,
-        provider = ?, notes = ?, updated_at = ?
+        provider = ?, at_workshop = ?, notes = ?, updated_at = ?
       WHERE id = ?`,
       [
         record.category,
@@ -202,6 +266,7 @@ export function updateMaintenanceRecord(
         record.odometerKm,
         record.cost,
         record.provider,
+        toAtWorkshop(record.category, record.atWorkshop),
         record.notes,
         now,
         id,
@@ -209,6 +274,9 @@ export function updateMaintenanceRecord(
     );
     writeOilDetails(db, id, record.category, record.oil);
     updated = getMaintenanceRecordById(db, id);
+    if (updated) {
+      syncVehicleOdometer(db, updated.vehicleId, record.odometerKm, now);
+    }
   });
   return updated;
 }

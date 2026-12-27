@@ -1,4 +1,4 @@
-import { Stack, router } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,13 +9,26 @@ import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { MaxContentWidth, MinTouchTarget, MotorColors, Radii, Spacing } from '@/constants/theme';
 import { MaintenanceForm } from '@/features/maintenance/maintenance-form';
+import { getOilMaintenanceConfig } from '@/features/maintenance/oil-intervals';
 import { createMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
 import { getDatabase } from '@/db/database';
 
+function recommendedOilType(vehicleId: number): string {
+  try {
+    return getOilMaintenanceConfig(getDatabase(), vehicleId)?.oilType ?? '';
+  } catch (error) {
+    console.error('Oil maintenance config could not be loaded', error);
+    return '';
+  }
+}
+
 export default function NewMaintenanceScreen() {
   const { t } = useTranslation();
-  const { vehicle, loading, error, refresh } = useMaintenanceRecords();
+  const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
+  const { vehicle, loading, error, refresh } = useMaintenanceRecords(
+    vehicleId ? Number(vehicleId) : undefined,
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -75,6 +88,9 @@ export default function NewMaintenanceScreen() {
           <MaintenanceForm
             vehicleId={vehicle.id}
             distanceUnit={vehicle.preferredDistanceUnit}
+            // The vehicle's recommended oil type pre-fills the record field;
+            // a config read failure just leaves the field empty.
+            initial={{ oilType: recommendedOilType(vehicle.id) }}
             submitLabel={t('common.save')}
             onSubmit={(data) => {
               createMaintenanceRecord(getDatabase(), data);
@@ -121,7 +137,7 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
   emptyIconWrap: {
     width: 96,

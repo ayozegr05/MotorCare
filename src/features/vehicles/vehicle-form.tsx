@@ -1,12 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { AppIcon } from '@/components/app-icon';
 import { FormField } from '@/components/form-field';
 import { OptionRow } from '@/components/option-row';
 import { ThemedText } from '@/components/themed-text';
 import { VehicleIcon } from '@/components/vehicle-icon';
-import { MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
+import { FontSize, MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
+import { getDatabase } from '@/db/database';
+import { listUsedMakeModels, type UsedMakeModel } from '@/features/vehicles/repository';
+import {
+  catalogMakesFor,
+  catalogModelsFor,
+  mergeSuggestions,
+  normalizeForMatch,
+} from '@/features/vehicles/vehicle-catalog';
 import {
   DISTANCE_UNITS,
   FUEL_TYPES,
@@ -33,6 +42,14 @@ export interface VehicleFormProps {
   canonicalOdometerKm?: number;
   submitLabel: string;
   onSubmit: (vehicle: NewVehicle) => void | Promise<void>;
+  /**
+   * Extra sections rendered between the last card and the submit button. A
+   * function child receives the live form values (e.g. to reflect the
+   * currently selected distance unit).
+   */
+  children?: ReactNode | ((values: VehicleFormValues) => ReactNode);
+  /** Content rendered after the submit button (e.g. a secondary action). */
+  footer?: ReactNode;
 }
 
 const DEFAULTS: VehicleFormValues = {
@@ -53,6 +70,8 @@ export function VehicleForm({
   canonicalOdometerKm,
   submitLabel,
   onSubmit,
+  children,
+  footer,
 }: VehicleFormProps) {
   const { t } = useTranslation();
   const [values, setValues] = useState<VehicleFormValues>({ ...DEFAULTS, ...initial });
@@ -60,6 +79,42 @@ export function VehicleForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [odometerEdited, setOdometerEdited] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [usedMakeModels, setUsedMakeModels] = useState<UsedMakeModel[]>([]);
+
+  // Autocomplete data: values the user already typed are loaded once; a DB
+  // failure just falls back to the bundled catalog — never blocks the form.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listUsedMakeModels(getDatabase()))
+      .then((rows) => {
+        if (!cancelled) setUsedMakeModels(rows);
+      })
+      .catch((error) => {
+        console.error('Make/model suggestions could not be loaded', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const catalogKind = values.vehicleType === 'motorcycle' ? 'moto' : 'car';
+  const makeSuggestions = useMemo(
+    () =>
+      mergeSuggestions(
+        usedMakeModels.map((u) => u.make),
+        catalogMakesFor(catalogKind),
+      ),
+    [usedMakeModels, catalogKind],
+  );
+  const modelSuggestions = useMemo(() => {
+    const makeKey = normalizeForMatch(values.make);
+    if (!makeKey) return [];
+    return mergeSuggestions(
+      usedMakeModels.filter((u) => normalizeForMatch(u.make) === makeKey).map((u) => u.model),
+      catalogModelsFor(catalogKind, values.make),
+    );
+  }, [usedMakeModels, catalogKind, values.make]);
 
   const set = <K extends keyof VehicleFormValues>(key: K, value: VehicleFormValues[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
@@ -104,6 +159,12 @@ export function VehicleForm({
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.card}>
+        <View style={styles.sectionTitleRow}>
+          <AppIcon name="document" size={32} />
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {t('vehicles.sectionVehicleData')}
+          </ThemedText>
+        </View>
         <View style={styles.fieldGroup}>
           <ThemedText type="smallBold" style={styles.label}>
             {t('vehicles.type')}
@@ -145,18 +206,21 @@ export function VehicleForm({
           value={values.make}
           onChangeText={(v) => set('make', v)}
           error={errorFor('make')}
+          suggestions={makeSuggestions}
         />
         <FormField
           label={t('vehicles.model')}
           value={values.model}
           onChangeText={(v) => set('model', v)}
           error={errorFor('model')}
+          suggestions={modelSuggestions}
         />
         <FormField
           label={t('vehicles.year')}
           value={values.year}
           onChangeText={(v) => set('year', v)}
           keyboardType="number-pad"
+          selectTextOnFocus
           error={errorFor('year')}
         />
         <FormField
@@ -168,9 +232,12 @@ export function VehicleForm({
       </View>
 
       <View style={styles.card}>
-        <ThemedText type="smallBold" style={styles.sectionTitle}>
-          {t('vehicles.sectionFuelDistance')}
-        </ThemedText>
+        <View style={styles.sectionTitleRow}>
+          <AppIcon name="fuel" size={32} />
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {t('vehicles.sectionFuelDistance')}
+          </ThemedText>
+        </View>
         <OptionRow<FuelType>
           label={t('vehicles.fuelType')}
           options={FUEL_TYPES.map((v) => ({ value: v, label: t(`vehicles.fuels.${v}`) }))}
@@ -200,25 +267,40 @@ export function VehicleForm({
           error={errorFor('preferredDistanceUnit')}
         />
         <FormField
-          label={t('vehicles.currentOdometer')}
+          label={
+            values.preferredDistanceUnit === 'mi'
+              ? t('vehicles.vehicleMiles')
+              : t('vehicles.vehicleKilometres')
+          }
+          icon={<AppIcon name="odometer" size={28} />}
           value={values.odometer}
           onChangeText={(v) => {
             set('odometer', v);
             setOdometerEdited(true);
           }}
           keyboardType="decimal-pad"
+          selectTextOnFocus
           error={errorFor('odometer')}
         />
       </View>
 
       <View style={styles.card}>
+        <View style={styles.sectionTitleRow}>
+          <AppIcon name="edit" size={30} />
+          <ThemedText type="smallBold" style={styles.sectionTitle}>
+            {t('vehicles.notes')}
+          </ThemedText>
+        </View>
         <FormField
           label={t('vehicles.notes')}
+          hideLabel
           value={values.notes ?? ''}
           onChangeText={(v) => set('notes', v)}
           multiline
         />
       </View>
+
+      {typeof children === 'function' ? children(values) : children}
 
       {submitError ? (
         <ThemedText type="small" style={styles.submitError}>
@@ -244,6 +326,7 @@ export function VehicleForm({
           </ThemedText>
         )}
       </Pressable>
+      {footer}
     </ScrollView>
   );
 }
@@ -266,8 +349,14 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...Shadows.card,
   },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
   sectionTitle: {
     color: MotorColors.text,
+    fontSize: FontSize.cardTitle,
   },
   fieldGroup: {
     gap: Spacing.two,
@@ -303,7 +392,7 @@ const styles = StyleSheet.create({
     color: MotorColors.action,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
   submit: {
     borderRadius: Radii.medium,

@@ -1,0 +1,3 @@
+Secondary icons (back, edit, archive, search, add, calendar, document, ITV,
+insurance, tax, menu) remain provisional. They live behind a single component
+so they can be swapped later without touching the screens.

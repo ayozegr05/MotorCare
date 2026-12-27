@@ -69,6 +69,22 @@ export function listVehicles(db: VehicleDatabase): Vehicle[] {
     .map(rowToVehicle);
 }
 
+export interface UsedMakeModel {
+  make: string;
+  model: string;
+}
+
+/**
+ * Distinct make/model pairs ever entered (archived included — they are still
+ * values the user typed). Powers the autocomplete suggestions in the form.
+ */
+export function listUsedMakeModels(db: VehicleDatabase): UsedMakeModel[] {
+  return db.getAllSync<UsedMakeModel>(
+    `SELECT DISTINCT make, model FROM vehicles ORDER BY make ASC, model ASC`,
+    [],
+  );
+}
+
 export function getVehicleById(db: VehicleDatabase, id: number): Vehicle | null {
   const row = db.getFirstSync<VehicleRow>(`SELECT ${COLUMNS} FROM vehicles WHERE id = ?`, [id]);
   return row ? rowToVehicle(row) : null;

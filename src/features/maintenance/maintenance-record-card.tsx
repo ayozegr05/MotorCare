@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { WrenchIcon } from '@/components/nav-icons';
+import { AppIcon, type AppIconName } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
+import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
 import type { MaintenanceRecord } from '@/features/maintenance/types';
 import { formatDistance } from '@/features/vehicles/units';
 import type { Vehicle } from '@/features/vehicles/types';
@@ -17,6 +18,16 @@ export interface MaintenanceRecordCardProps {
   /** When set, the card opens the record detail. */
   onPress?: () => void;
 }
+
+/** Bucket → approved primary icon, same map as the vehicle detail rows. */
+const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
+  oil: 'oil',
+  brakes: 'brakes',
+  tires: 'tires',
+  parts: 'gear',
+  workshop: 'workshop',
+  inspection: 'workshop',
+};
 
 /** Read-only summary card for one maintenance record. */
 export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceRecordCardProps) {
@@ -45,12 +56,14 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <View style={styles.iconWrap}>
-        <WrenchIcon size={26} color={MotorColors.petroleum} />
-      </View>
+      {BUCKET_ICONS[recordBucket(record)] ? (
+        <AppIcon name={BUCKET_ICONS[recordBucket(record)]!} size={36} />
+      ) : (
+        <AppIcon name="wrench" size={36} />
+      )}
       <View style={styles.info}>
         <ThemedText type="default" style={styles.title} numberOfLines={1}>
-          {t(`maintenance.categories.${record.category}`)}
+          {t(`maintenance.categories.${recordBucket(record)}`)}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {details}
@@ -77,14 +90,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...Shadows.card,
   },
-  iconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: Radii.medium,
-    backgroundColor: `${MotorColors.petroleum}14`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   info: {
     flex: 1,
     gap: Spacing.half,
@@ -94,6 +99,6 @@ const styles = StyleSheet.create({
     color: MotorColors.text,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
 });

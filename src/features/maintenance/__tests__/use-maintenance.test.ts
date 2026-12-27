@@ -23,7 +23,8 @@ jest.mock('@/db/database', () => ({
   getDatabase: jest.fn(),
 }));
 
-const KEY = '@motorcare/active-vehicle-id';
+const LAST_KEY = '@motorcare/last-vehicle-id';
+const IDS_KEY = '@motorcare/active-vehicle-ids';
 
 const vehicleRow = {
   id: 7,
@@ -92,7 +93,7 @@ beforeEach(async () => {
 
 describe('loadMaintenanceData', () => {
   it('resolves the active vehicle and lists only its records', async () => {
-    await AsyncStorage.setItem(KEY, '7');
+    await AsyncStorage.setItem(LAST_KEY, '7');
     const { db, calls } = fakeDb();
 
     const data = await loadMaintenanceData(db);
@@ -102,6 +103,28 @@ describe('loadMaintenanceData', () => {
     expect(data.records).toHaveLength(1);
     expect(data.records[0].category).toBe('oil');
     // Records are scoped to the resolved vehicle, not the whole table.
+    const list = calls.find((c) => c.sql.includes('maintenance_records'));
+    expect(list?.params).toEqual([7]);
+  });
+
+  it('falls back to the first active vehicle when nothing was consulted yet', async () => {
+    await AsyncStorage.setItem(IDS_KEY, '[7]');
+    const { db } = fakeDb();
+
+    const data = await loadMaintenanceData(db);
+
+    expect(data.vehicle?.id).toBe(7);
+    expect(data.records).toHaveLength(1);
+  });
+
+  it('prefers the last consulted vehicle over the active set', async () => {
+    await AsyncStorage.setItem(LAST_KEY, '7');
+    await AsyncStorage.setItem(IDS_KEY, '[9]');
+    const { db, calls } = fakeDb();
+
+    const data = await loadMaintenanceData(db);
+
+    expect(data.vehicle?.id).toBe(7);
     const list = calls.find((c) => c.sql.includes('maintenance_records'));
     expect(list?.params).toEqual([7]);
   });
@@ -118,7 +141,7 @@ describe('loadMaintenanceData', () => {
   });
 
   it('returns the empty state when the stored vehicle no longer exists', async () => {
-    await AsyncStorage.setItem(KEY, '42');
+    await AsyncStorage.setItem(LAST_KEY, '42');
     const { db, calls } = fakeDb({ vehicleRow: null });
 
     const data = await loadMaintenanceData(db);
@@ -129,7 +152,7 @@ describe('loadMaintenanceData', () => {
   });
 
   it('returns an empty record list when the active vehicle has no history', async () => {
-    await AsyncStorage.setItem(KEY, '7');
+    await AsyncStorage.setItem(LAST_KEY, '7');
     const { db } = fakeDb({ recordRows: [] });
 
     const data = await loadMaintenanceData(db);
@@ -137,12 +160,44 @@ describe('loadMaintenanceData', () => {
     expect(data.vehicle?.id).toBe(7);
     expect(data.records).toEqual([]);
   });
+
+  it('loads an explicitly requested vehicle without touching the preference', async () => {
+    // No stored selection — the picker opened /maintenance/vehicle/7 directly.
+    const { db, calls } = fakeDb();
+
+    const data = await loadMaintenanceData(db, 7);
+
+    expect(data.vehicle?.id).toBe(7);
+    const list = calls.find((c) => c.sql.includes('maintenance_records'));
+    expect(list?.params).toEqual([7]);
+  });
+
+  it('surfaces an archived explicit selection as an honest empty state', async () => {
+    const { db, calls } = fakeDb({
+      vehicleRow: { ...vehicleRow, archived_at: '2026-02-01T00:00:00.000Z' },
+    });
+
+    const data = await loadMaintenanceData(db, 7);
+
+    expect(data.vehicle).toBeNull();
+    expect(data.records).toEqual([]);
+    expect(calls.some((c) => c.sql.includes('maintenance_records'))).toBe(false);
+  });
+
+  it('surfaces a missing explicit selection as an honest empty state', async () => {
+    const { db } = fakeDb({ vehicleRow: null });
+
+    const data = await loadMaintenanceData(db, 42);
+
+    expect(data.vehicle).toBeNull();
+    expect(data.records).toEqual([]);
+  });
 });
 
 describe('useMaintenanceRecords — load retry', () => {
   it('clears the error and shows loading immediately, then lands on loaded data', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    await AsyncStorage.setItem(KEY, '7');
+    await AsyncStorage.setItem(LAST_KEY, '7');
 
     // First load fails: getFirstSync throws for every query.
     const failing = fakeDb();

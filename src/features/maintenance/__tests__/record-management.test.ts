@@ -28,7 +28,7 @@ jest.mock('@/db/database', () => ({
   getDatabase: jest.fn(),
 }));
 
-const KEY = '@motorcare/active-vehicle-id';
+const KEY = '@motorcare/last-vehicle-id';
 
 const vehicleRow = {
   id: 7,
@@ -68,6 +68,7 @@ const record: MaintenanceRecord = {
   odometerKm: 45000,
   cost: 89.9,
   provider: 'Taller Norte',
+  atWorkshop: null,
   notes: 'Cambio 5W-30',
   oil: null,
   createdAt: '2026-01-15T10:00:00.000Z',
@@ -113,8 +114,8 @@ beforeEach(async () => {
 });
 
 describe('loadMaintenanceRecordData', () => {
-  it('loads a record that belongs to the active vehicle', async () => {
-    await AsyncStorage.setItem(KEY, '7');
+  it('loads a record resolved through its own vehicle', async () => {
+    // No stored selection needed — the record identifies its vehicle.
     const { db, calls } = fakeDb();
 
     const data = await loadMaintenanceRecordData(db, 3);
@@ -126,33 +127,33 @@ describe('loadMaintenanceRecordData', () => {
     expect(lookup?.params).toEqual([3]);
   });
 
-  it('returns record null when it belongs to another vehicle', async () => {
-    await AsyncStorage.setItem(KEY, '7');
-    const { db } = fakeDb({ recordRow: { ...recordRow, vehicle_id: 9 } });
+  it('resolves the record vehicle even when another was consulted last', async () => {
+    await AsyncStorage.setItem(KEY, '9');
+    const { db } = fakeDb({ recordRow: { ...recordRow, vehicle_id: 7 } });
 
     const data = await loadMaintenanceRecordData(db, 3);
 
     expect(data.vehicle?.id).toBe(7);
-    expect(data.record).toBeNull();
+    expect(data.record?.id).toBe(3);
   });
 
-  it('returns nulls without querying records when no active vehicle exists', async () => {
-    const { db, calls } = fakeDb();
-
-    const data = await loadMaintenanceRecordData(db, 3);
-
-    expect(data.vehicle).toBeNull();
-    expect(data.record).toBeNull();
-    expect(calls.some((c) => c.sql.includes('maintenance_records'))).toBe(false);
-  });
-
-  it('returns record null when the record does not exist', async () => {
-    await AsyncStorage.setItem(KEY, '7');
+  it('returns nulls when the record does not exist', async () => {
     const { db } = fakeDb({ recordRow: null });
 
     const data = await loadMaintenanceRecordData(db, 99);
 
-    expect(data.vehicle?.id).toBe(7);
+    expect(data.vehicle).toBeNull();
+    expect(data.record).toBeNull();
+  });
+
+  it('returns nulls when the record vehicle is archived or missing', async () => {
+    const { db } = fakeDb({
+      vehicleRow: { ...vehicleRow, archived_at: '2026-02-01T00:00:00.000Z' },
+    });
+
+    const data = await loadMaintenanceRecordData(db, 3);
+
+    expect(data.vehicle).toBeNull();
     expect(data.record).toBeNull();
   });
 });
@@ -167,9 +168,12 @@ describe('maintenanceRecordToFormValues', () => {
       odometer: '45000',
       cost: '89.9',
       provider: 'Taller Norte',
+      // A stored NULL pre-fills "not specified" — never collapses to DIY.
+      atWorkshop: null,
       notes: 'Cambio 5W-30',
       oilType: '',
       oilFilter: '',
+      oilFilterIncluded: false,
       oilLiters: '',
     });
   });
@@ -185,7 +189,7 @@ describe('maintenanceRecordToFormValues', () => {
   it('pre-fills oil details when the record has them', () => {
     const oilRecord = {
       ...record,
-      oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', liters: 4.5 },
+      oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
     };
 
     const values = maintenanceRecordToFormValues(oilRecord, 'km');
@@ -371,6 +375,7 @@ describe('useMaintenanceRecord — refresh after edits and deletes', () => {
     });
     expect(state().record).toBeNull();
     expect(state().error).toBe(false);
-    expect(state().vehicle?.id).toBe(7);
+    // The vehicle resolves through the record — without it, honest not-found.
+    expect(state().vehicle).toBeNull();
   });
 });

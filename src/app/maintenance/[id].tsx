@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'reac
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { WrenchIcon } from '@/components/nav-icons';
+import { AppIcon } from '@/components/app-icon';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -18,6 +18,8 @@ import {
 } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
 import { confirmDeleteMaintenanceRecord } from '@/features/maintenance/record-actions';
+import { recordBucket } from '@/features/maintenance/record-filter';
+import { oilFilterIncluded } from '@/features/maintenance/types';
 import { deleteMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
 import { formatDistance } from '@/features/vehicles/units';
@@ -45,7 +47,10 @@ export default function MaintenanceRecordScreen() {
 
   const rows = record
     ? ([
-        { label: t('maintenance.category'), value: t(`maintenance.categories.${record.category}`) },
+        {
+          label: t('maintenance.category'),
+          value: t(`maintenance.categories.${recordBucket(record)}`),
+        },
         { label: t('maintenance.date'), value: formatCalendarDate(record.performedAt, language) },
         {
           label: t('maintenance.odometer', {
@@ -63,11 +68,27 @@ export default function MaintenanceRecordScreen() {
           value: record.cost !== null ? formatCurrency(record.cost, 'EUR', language) : '—',
         },
         { label: t('maintenance.provider'), value: record.provider ?? '—' },
+        ...(record.category === 'parts'
+          ? ([
+              {
+                label: t('maintenance.atWorkshop'),
+                value:
+                  record.atWorkshop == null
+                    ? '—'
+                    : record.atWorkshop
+                      ? t('common.yes')
+                      : t('common.no'),
+              },
+            ] as const)
+          : []),
         { label: t('maintenance.notes'), value: record.notes ?? '—' },
         ...(record.oil
           ? ([
               { label: t('maintenance.oilType'), value: record.oil.oilType ?? '—' },
-              { label: t('maintenance.oilFilter'), value: record.oil.oilFilter ?? '—' },
+              {
+                label: t('maintenance.oilFilter'),
+                value: oilFilterIncluded(record.oil) ? t('maintenance.filterIncluded') : '—',
+              },
               {
                 label: t('maintenance.oilLiters'),
                 value: record.oil.liters !== null ? formatLiters(record.oil.liters, language) : '—',
@@ -83,9 +104,24 @@ export default function MaintenanceRecordScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
-          title={record ? t(`maintenance.categories.${record.category}`) : t('maintenance.record')}
+          title={
+            record ? t(`maintenance.categories.${recordBucket(record)}`) : t('maintenance.record')
+          }
           subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
           onBack={router.back}
+          actions={
+            record ? (
+              <Pressable
+                onPress={() => router.push(`/maintenance/${record.id}/edit`)}
+                accessibilityRole="button"
+                accessibilityLabel={t('maintenance.editRecord')}
+                hitSlop={Spacing.two}
+                style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+              >
+                <AppIcon name="edit" size={22} color={MotorColors.onPetroleum} />
+              </Pressable>
+            ) : undefined
+          }
         />
         {loading ? (
           <ThemedView style={styles.centered}>
@@ -113,7 +149,7 @@ export default function MaintenanceRecordScreen() {
         ) : !record ? (
           <ThemedView style={styles.centered}>
             <View style={styles.emptyIconWrap}>
-              <WrenchIcon size={52} color={MotorColors.petroleum} />
+              <AppIcon name="wrench" size={52} />
             </View>
             <ThemedText type="default" style={styles.emptyTitle}>
               {t('maintenance.notFound')}
@@ -161,6 +197,7 @@ export default function MaintenanceRecordScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
               >
+                <AppIcon name="edit" size={18} color={MotorColors.text} />
                 <ThemedText type="smallBold" style={styles.editButtonText}>
                   {t('common.edit')}
                 </ThemedText>
@@ -170,6 +207,7 @@ export default function MaintenanceRecordScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
               >
+                <AppIcon name="delete" size={18} color={MotorColors.error} />
                 <ThemedText type="smallBold" style={styles.deleteText}>
                   {t('maintenance.deleteRecord')}
                 </ThemedText>
@@ -212,6 +250,14 @@ const styles = StyleSheet.create({
   centeredText: {
     textAlign: 'center',
   },
+  headerButton: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    borderRadius: Radii.medium,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: `${MotorColors.onPetroleum}1F`,
+  },
   card: {
     backgroundColor: MotorColors.surface,
     borderColor: MotorColors.border,
@@ -239,9 +285,11 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
   editButton: {
+    flexDirection: 'row',
+    gap: Spacing.two,
     borderRadius: Radii.medium,
     borderWidth: 1,
     borderColor: MotorColors.border,
@@ -254,6 +302,8 @@ const styles = StyleSheet.create({
     color: MotorColors.text,
   },
   deleteButton: {
+    flexDirection: 'row',
+    gap: Spacing.two,
     borderRadius: Radii.medium,
     backgroundColor: MotorColors.errorSurface,
     alignItems: 'center',

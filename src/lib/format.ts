@@ -28,6 +28,37 @@ export function formatCalendarDate(isoDate: string, language: AppLanguage): stri
   );
 }
 
+/**
+ * Compact variant of {@link formatCalendarDate}: numeric day/month with a
+ * four-digit year (es: `22/12/2026`, en: `12/22/2026`). Used in dense rows
+ * where the medium "22 dic 2026" form wraps.
+ */
+export function formatCalendarDateShort(isoDate: string, language: AppLanguage): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat(language, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcDate);
+}
+
+/**
+ * Returns the calendar date (`YYYY-MM-DD`) of `now` in the device's local
+ * timezone.
+ *
+ * `new Date().toISOString().slice(0, 10)` yields the UTC day, which differs
+ * from the local day near midnight and would advance or delay maintenance
+ * state. The day boundary follows the user's clock, so year/month/day are
+ * read from the local components and zero-padded.
+ */
+export function localCalendarDate(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 export function formatNumber(
   value: number,
   language: AppLanguage,

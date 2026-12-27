@@ -35,11 +35,11 @@ const styles = StyleSheet.create({
     height: MinTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
     marginLeft: -12,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   chevron: {
     width: 14,

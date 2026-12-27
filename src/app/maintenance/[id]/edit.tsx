@@ -108,6 +108,6 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
 });

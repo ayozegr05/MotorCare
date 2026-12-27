@@ -30,6 +30,7 @@ const oilRecord: MaintenanceRecord = {
   odometerKm: 44000,
   cost: null,
   provider: null,
+  atWorkshop: null,
   notes: null,
   oil: null,
   createdAt: '2026-01-01T10:00:00.000Z',
@@ -37,6 +38,7 @@ const oilRecord: MaintenanceRecord = {
 };
 
 const fullConfig: OilMaintenanceConfig = {
+  oilType: null,
   oilChangeKm: 15000,
   oilChangeDays: 365,
   levelCheckKm: 5000,
@@ -87,7 +89,13 @@ describe('computeOilSchedule', () => {
 
   it('evaluates the four criteria independently', () => {
     const result = schedule({
-      config: { oilChangeKm: 1000, oilChangeDays: 365, levelCheckKm: null, levelCheckDays: 10 },
+      config: {
+        oilType: null,
+        oilChangeKm: 1000,
+        oilChangeDays: 365,
+        levelCheckKm: null,
+        levelCheckDays: 10,
+      },
       currentOdometerKm: 45000,
       today: '2026-02-01',
     });
@@ -129,7 +137,13 @@ describe('computeOilSchedule', () => {
 
   it('mixes unconfigured and computed criteria honestly', () => {
     const result = schedule({
-      config: { oilChangeKm: null, oilChangeDays: 365, levelCheckKm: null, levelCheckDays: null },
+      config: {
+        oilType: null,
+        oilChangeKm: null,
+        oilChangeDays: 365,
+        levelCheckKm: null,
+        levelCheckDays: null,
+      },
     });
     expect(result.oilChangeKm.status).toBe('unconfigured');
     expect(result.oilChangeDays).toEqual({ status: 'ok', targetDate: '2027-01-01' });

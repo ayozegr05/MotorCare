@@ -1,10 +1,13 @@
-import { Link, Stack, router } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Stack, router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/components/app-icon';
 import { BottomNavBar } from '@/components/bottom-nav-bar';
 import { DotsIcon } from '@/components/nav-icons';
+import { PlusIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
@@ -21,8 +24,15 @@ import { useGarage } from '@/features/vehicles/use-vehicles';
 
 export default function GarageScreen() {
   const { t } = useTranslation();
-  const { vehicles, activeVehicleId, loading, error, actionError, refresh, setActive } =
+  const { vehicles, activeVehicleIds, loading, error, actionError, refresh, setActive } =
     useGarage();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const activeIds = useMemo(() => new Set(activeVehicleIds), [activeVehicleIds]);
+  // Active ("in use") vehicles first; the rest keep their stable list order.
+  const orderedVehicles = useMemo(
+    () => [...vehicles].sort((a, b) => Number(activeIds.has(b.id)) - Number(activeIds.has(a.id))),
+    [vehicles, activeIds],
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -40,9 +50,9 @@ export default function GarageScreen() {
               </ThemedText>
             </View>
             <Pressable
-              onPress={() => router.replace('/settings')}
+              onPress={() => setMenuOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel={t('garage.openSettings')}
+              accessibilityLabel={t('garage.openMenu')}
               style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}
             >
               <DotsIcon direction="vertical" size={20} color={MotorColors.onPetroleum} />
@@ -95,25 +105,25 @@ export default function GarageScreen() {
                   <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
                     {t('garage.emptyDescription')}
                   </ThemedText>
-                  <Link href="/vehicle/new" asChild>
-                    <Pressable
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-                    >
-                      <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                        {t('garage.addVehicle')}
-                      </ThemedText>
-                    </Pressable>
-                  </Link>
+                  <Pressable
+                    onPress={() => router.push('/vehicle/new')}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('garage.addVehicle')}
+                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                  >
+                    <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                      {t('garage.addVehicle')}
+                    </ThemedText>
+                  </Pressable>
                 </View>
               ) : (
-                vehicles.map((vehicle) => (
+                orderedVehicles.map((vehicle) => (
                   <VehicleCard
                     key={vehicle.id}
                     vehicle={vehicle}
-                    active={vehicle.id === activeVehicleId}
+                    active={activeIds.has(vehicle.id)}
                     onPress={() => router.push(`/vehicle/${vehicle.id}`)}
-                    onSetActive={() => setActive(vehicle.id)}
+                    onToggleActive={() => setActive(vehicle.id, !activeIds.has(vehicle.id))}
                   />
                 ))
               )}
@@ -125,16 +135,98 @@ export default function GarageScreen() {
             accessibilityLabel={t('garage.addVehicle')}
             style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
           >
-            <ThemedText style={styles.fabIcon}>+</ThemedText>
+            <PlusIcon size={28} />
           </Pressable>
         </View>
         <BottomNavBar active="vehicles" />
+        {/* App menu — styled dropdown anchored under the ⋯ button. */}
+        <Modal
+          visible={menuOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setMenuOpen(false)}
+        >
+          <Pressable
+            style={styles.menuBackdrop}
+            onPress={() => setMenuOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+          >
+            <View style={styles.menuCard}>
+              <Pressable
+                onPress={() => {
+                  setMenuOpen(false);
+                  router.push('/settings');
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  styles.menuDivider,
+                  pressed && styles.menuRowPressed,
+                ]}
+              >
+                <AppIcon name="settings" size={22} color={MotorColors.action} />
+                <ThemedText type="smallBold" style={styles.menuLabel} numberOfLines={1}>
+                  {t('settings.title')}
+                </ThemedText>
+              </Pressable>
+              {/* Approved but not yet implemented — visible, non-interactive
+                  rows (aria-disabled), no fake controls. */}
+              <View
+                style={[styles.menuRow, styles.menuDivider]}
+                accessibilityState={{ disabled: true }}
+              >
+                <AppIcon name="backup" size={22} color={MotorColors.action} />
+                <ThemedText type="smallBold" style={styles.menuLabel} numberOfLines={1}>
+                  {t('settings.backup')}
+                </ThemedText>
+              </View>
+              <View style={styles.menuRow} accessibilityState={{ disabled: true }}>
+                <AppIcon name="export" size={22} color={MotorColors.action} />
+                <ThemedText type="smallBold" style={styles.menuLabel} numberOfLines={1}>
+                  {t('settings.exportData')}
+                </ThemedText>
+              </View>
+            </View>
+          </Pressable>
+        </Modal>
       </SafeAreaView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(10, 25, 47, 0.35)',
+  },
+  menuCard: {
+    position: 'absolute',
+    top: 60,
+    right: Spacing.three,
+    backgroundColor: MotorColors.surface,
+    borderRadius: Radii.card,
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    minWidth: 232,
+    overflow: 'hidden',
+    ...Shadows.card,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    minHeight: MinTouchTarget,
+  },
+  menuDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: MotorColors.border,
+  },
+  menuLabel: {
+    flex: 1,
+    color: MotorColors.text,
+  },
   container: {
     flex: 1,
     alignItems: 'center',
@@ -208,7 +300,10 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
+  },
+  menuRowPressed: {
+    backgroundColor: 'rgba(11, 143, 135, 0.12)',
   },
   list: {
     gap: Spacing.three,
@@ -249,12 +344,6 @@ const styles = StyleSheet.create({
     ...Shadows.card,
     shadowOpacity: 0.2,
     elevation: 4,
-  },
-  fabIcon: {
-    color: MotorColors.surface,
-    fontSize: 28,
-    lineHeight: 32,
-    fontWeight: 600,
   },
   actionError: {
     color: MotorColors.error,

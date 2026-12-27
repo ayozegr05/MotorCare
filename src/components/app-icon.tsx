@@ -1,0 +1,92 @@
+import { Image } from 'react-native';
+
+import { MotorColors } from '@/constants/theme';
+
+/**
+ * Approved primary icon set — transparent petroleum PNGs (512×512) provided by
+ * the project owner and kept under `assets/images/icons/primary/`.
+ * Credits: assets/images/icons/ATTRIBUTION.md (pending owner confirmation).
+ */
+const SOURCES = {
+  /** Oil change / oil maintenance. */
+  oil: require('../../assets/images/icons/primary/oil.png'),
+  /** Oil drop — the Aceite category tab. */
+  oilDrop: require('../../assets/images/icons/primary/oil-drop.png'),
+  /** Oil filter. */
+  oilFilter: require('../../assets/images/icons/primary/oil-filter.png'),
+  /** Brakes category. */
+  brakes: require('../../assets/images/icons/primary/brakes.png'),
+  /** Tires category. */
+  tires: require('../../assets/images/icons/primary/tires.png'),
+  /** Wrench — maintenance navigation and generic maintenance. */
+  wrench: require('../../assets/images/icons/primary/wrench.png'),
+  /** Mechanic — the "Taller" (workshop repair) category. */
+  workshop: require('../../assets/images/icons/primary/workshop.png'),
+  /** Document — the "Documentación y vencimientos" section title. */
+  document: require('../../assets/images/icons/primary/document.png'),
+  /** Coins — road tax (impuesto de circulación). */
+  coins: require('../../assets/images/icons/primary/coins.png'),
+  /** Shield — insurance. */
+  shield: require('../../assets/images/icons/primary/shield.png'),
+  /** ITV plate — technical inspection row. */
+  itv: require('../../assets/images/icons/primary/itv.png'),
+  /** Calendar — next maintenance heading and date inputs. */
+  calendar: require('../../assets/images/icons/primary/calendar.png'),
+  /** History / records list. */
+  history: require('../../assets/images/icons/primary/history.png'),
+  /** Odometer / mileage — bolder-stroke variant (odometer-bold.png). */
+  odometer: require('../../assets/images/icons/primary/odometer-bold.png'),
+  /** Fuel — bolder-stroke variant of the pump art (fuel-bold.png). */
+  fuel: require('../../assets/images/icons/primary/fuel-bold.png'),
+  /** Pencil — edit vehicle/record actions. */
+  edit: require('../../assets/images/icons/primary/edit.png'),
+
+  delete: require('../../assets/images/icons/primary/delete.png'),
+  /** Folder + cloud + arrow — the "Copia de seguridad" menu action. */
+  backup: require('../../assets/images/icons/primary/backup.png'),
+  /** Arrow leaving a box — the "Exportar datos" menu action. */
+  export: require('../../assets/images/icons/primary/export.png'),
+  /** Gear — Settings screen and its "Más" nav access. */
+  settings: require('../../assets/images/icons/primary/settings.png'),
+  /** Same gear art, semantic alias for the Piezas (parts) category. */
+  gear: require('../../assets/images/icons/primary/settings.png'),
+} as const;
+
+export type AppIconName = keyof typeof SOURCES;
+
+export interface AppIconProps {
+  name: AppIconName;
+  /** Rendered side in dp — the asset keeps its proportions via `contain`. */
+  size?: number;
+  /**
+   * Optional dynamic tint (e.g. bottom-nav active/inactive or white on the
+   * petroleum header). The source art is transparent and single-colour, so
+   * tinting is safe; when omitted the approved petroleum colour is kept.
+   */
+  color?: string;
+  /**
+   * Accessible label. When omitted the icon is treated as decorative and
+   * hidden from assistive technologies (the adjacent text identifies it).
+   */
+  accessibilityLabel?: string;
+}
+
+/**
+ * Renders one approved primary icon. Decorative by default — pass an
+ * `accessibilityLabel` only when the icon itself carries the meaning.
+ */
+export function AppIcon({ name, size = 24, color, accessibilityLabel }: AppIconProps) {
+  return (
+    <Image
+      source={SOURCES[name]}
+      style={[{ width: size, height: size }, color ? { tintColor: color } : null]}
+      resizeMode="contain"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityElementsHidden={!accessibilityLabel}
+      importantForAccessibility={accessibilityLabel ? 'auto' : 'no'}
+    />
+  );
+}
+
+/** Petroleum tone of the source art — the untinted colour. */
+export const APP_ICON_TINT = MotorColors.petroleum;

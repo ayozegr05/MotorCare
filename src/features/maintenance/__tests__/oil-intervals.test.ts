@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import {
   getOilMaintenanceConfig,
+  listUsedOilTypes,
   oilConfigToFormValues,
   saveOilMaintenanceConfig,
   validateOilIntervals,
@@ -17,6 +18,7 @@ jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
 
 const configRow = {
   vehicle_id: 7,
+  oil_type: '10W-40',
   oil_change_km: 15000,
   oil_change_days: 365,
   level_check_km: 5000,
@@ -60,6 +62,7 @@ describe('getOilMaintenanceConfig', () => {
     expect(calls[0].sql).toContain('WHERE vehicle_id = ?');
     expect(calls[0].params).toEqual([7]);
     expect(config).toEqual({
+      oilType: '10W-40',
       oilChangeKm: 15000,
       oilChangeDays: 365,
       levelCheckKm: 5000,
@@ -73,25 +76,66 @@ describe('getOilMaintenanceConfig', () => {
   });
 });
 
+describe('listUsedOilTypes', () => {
+  it('queries configs and oil-detail records together, most used first', () => {
+    const { db, calls } = createFakeDb([
+      { oil_type: '10W-40', uses: 5 },
+      { oil_type: '5W-30', uses: 2 },
+      { oil_type: 'Motul 7100 10W-40', uses: 1 },
+    ]);
+
+    const types = listUsedOilTypes(db);
+
+    expect(calls[0].sql).toContain('FROM vehicle_oil_maintenance');
+    expect(calls[0].sql).toContain('maintenance_oil_details');
+    expect(calls[0].sql).toContain('COLLATE NOCASE');
+    expect(calls[0].sql).toContain('ORDER BY uses DESC');
+    expect(types).toEqual(['10W-40', '5W-30', 'Motul 7100 10W-40']);
+  });
+
+  it('caps the result at the chip maximum', () => {
+    const { db } = createFakeDb(
+      Array.from({ length: 8 }, (_, i) => ({ oil_type: `TYPE-${i}`, uses: 8 - i })),
+    );
+
+    expect(listUsedOilTypes(db)).toHaveLength(6);
+  });
+});
+
 describe('saveOilMaintenanceConfig', () => {
   it('upserts with bound parameters', () => {
     const { db, calls } = createFakeDb();
     saveOilMaintenanceConfig(
       db,
       7,
-      { oilChangeKm: 15000, oilChangeDays: 365, levelCheckKm: null, levelCheckDays: null },
+      {
+        oilType: '5W-30',
+        oilChangeKm: 15000,
+        oilChangeDays: 365,
+        levelCheckKm: null,
+        levelCheckDays: null,
+      },
       '2026-01-10T00:00:00.000Z',
     );
 
     expect(calls[0].sql).toContain('INSERT INTO vehicle_oil_maintenance');
     expect(calls[0].sql).toContain('ON CONFLICT (vehicle_id) DO UPDATE');
-    expect(calls[0].params).toEqual([7, 15000, 365, null, null, '2026-01-10T00:00:00.000Z']);
+    expect(calls[0].params).toEqual([
+      7,
+      '5W-30',
+      15000,
+      365,
+      null,
+      null,
+      '2026-01-10T00:00:00.000Z',
+    ]);
     expect(calls[0].sql).not.toContain('15000');
   });
 
   it('deletes the row when every interval is null', () => {
     const { db, calls } = createFakeDb();
     saveOilMaintenanceConfig(db, 7, {
+      oilType: null,
       oilChangeKm: null,
       oilChangeDays: null,
       levelCheckKm: null,
@@ -107,24 +151,33 @@ describe('saveOilMaintenanceConfig', () => {
   it('persists a partially configured mix of values and nulls', () => {
     const { db, calls } = createFakeDb();
     saveOilMaintenanceConfig(db, 7, {
+      oilType: null,
       oilChangeKm: null,
       oilChangeDays: 180,
       levelCheckKm: null,
       levelCheckDays: null,
     });
 
-    expect(calls[0].params).toEqual([7, null, 180, null, null, expect.any(String)]);
+    expect(calls[0].params).toEqual([7, null, null, 180, null, null, expect.any(String)]);
   });
 });
 
 describe('validateOilIntervals', () => {
-  const empty = { oilChangeKm: '', oilChangeDays: '', levelCheckKm: '', levelCheckDays: '' };
+  const empty = {
+    oilType: '',
+    oilChangeKm: '',
+    oilChangeTime: '',
+    oilChangeUnit: 'months' as const,
+    levelCheckTime: '',
+    levelCheckUnit: 'months' as const,
+  };
 
   it('maps all-empty input to a fully null config', () => {
     const result = validateOilIntervals(empty, 'km');
     expect(result).toEqual({
       success: true,
       data: {
+        oilType: null,
         oilChangeKm: null,
         oilChangeDays: null,
         levelCheckKm: null,
@@ -133,15 +186,39 @@ describe('validateOilIntervals', () => {
     });
   });
 
-  it('parses configured values and passes km through unchanged', () => {
+  it('parses configured values: km pass through, months store as days (×30)', () => {
     const result = validateOilIntervals(
-      { oilChangeKm: '15000', oilChangeDays: '365', levelCheckKm: '5000', levelCheckDays: '90' },
+      {
+        oilType: '10W-40',
+        oilChangeKm: '15000',
+        oilChangeTime: '12',
+        oilChangeUnit: 'months',
+        levelCheckTime: '3',
+        levelCheckUnit: 'months',
+      },
       'km',
     );
     expect(result).toEqual({
       success: true,
-      data: { oilChangeKm: 15000, oilChangeDays: 365, levelCheckKm: 5000, levelCheckDays: 90 },
+      data: {
+        oilType: '10W-40',
+        oilChangeKm: 15000,
+        oilChangeDays: 360,
+        levelCheckKm: null,
+        levelCheckDays: 90,
+      },
     });
+  });
+
+  it('stores exact days when the day unit is selected', () => {
+    const result = validateOilIntervals(
+      { ...empty, oilChangeTime: '165', oilChangeUnit: 'days' },
+      'km',
+    );
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.oilChangeDays).toBe(165);
+    }
   });
 
   it('converts distance intervals to canonical km when the unit is miles', () => {
@@ -154,10 +231,10 @@ describe('validateOilIntervals', () => {
 
   it('persists the exact canonical km after a km → mi → km round-trip', () => {
     // 5000 km prefilled as "3106.856" mi must store 5000, not 5000.000062464001.
-    const result = validateOilIntervals({ ...empty, levelCheckKm: '3106.856' }, 'mi');
+    const result = validateOilIntervals({ ...empty, oilChangeKm: '3106.856' }, 'mi');
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.levelCheckKm).toBe(5000);
+      expect(result.data.oilChangeKm).toBe(5000);
     }
   });
 
@@ -166,16 +243,24 @@ describe('validateOilIntervals', () => {
     expect(result).toEqual({ success: false, errors: { oilChangeKm: 'invalidInterval' } });
   });
 
-  it.each(['0', '-30', 'abc', '90.5'])('rejects invalid days value %s', (raw) => {
-    const result = validateOilIntervals({ ...empty, oilChangeDays: raw }, 'km');
-    expect(result).toEqual({ success: false, errors: { oilChangeDays: 'invalidInterval' } });
+  it.each(['0', '-3', 'abc', '6.5'])('rejects invalid months value %s', (raw) => {
+    const result = validateOilIntervals({ ...empty, oilChangeTime: raw }, 'km');
+    expect(result).toEqual({ success: false, errors: { oilChangeTime: 'invalidInterval' } });
+  });
+
+  it.each(['0', '-7', 'abc', '12.5'])('rejects invalid days value %s', (raw) => {
+    const result = validateOilIntervals(
+      { ...empty, levelCheckTime: raw, levelCheckUnit: 'days' },
+      'km',
+    );
+    expect(result).toEqual({ success: false, errors: { levelCheckTime: 'invalidInterval' } });
   });
 
   it('accepts decimal comma input', () => {
-    const result = validateOilIntervals({ ...empty, levelCheckKm: '5000,5' }, 'km');
+    const result = validateOilIntervals({ ...empty, oilChangeKm: '5000,5' }, 'km');
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.levelCheckKm).toBe(5000.5);
+      expect(result.data.oilChangeKm).toBe(5000.5);
     }
   });
 });
@@ -233,21 +318,33 @@ describe('loadOilMaintenanceData', () => {
 describe('oilConfigToFormValues', () => {
   it('maps null config to empty strings', () => {
     expect(oilConfigToFormValues(null, 'km')).toEqual({
+      oilType: '',
       oilChangeKm: '',
-      oilChangeDays: '',
-      levelCheckKm: '',
-      levelCheckDays: '',
+      oilChangeTime: '',
+      oilChangeUnit: 'months',
+      levelCheckTime: '',
+      levelCheckUnit: 'months',
     });
   });
 
-  it('pre-fills stored values, converting km to the preferred unit', () => {
+  it('pre-fills stored values: km in the preferred unit, days that divide evenly as months', () => {
     const values = oilConfigToFormValues(
-      { oilChangeKm: 16093.44, oilChangeDays: 365, levelCheckKm: 5000, levelCheckDays: null },
+      {
+        oilType: '5W-30',
+        oilChangeKm: 16093.44,
+        oilChangeDays: 365,
+        levelCheckKm: 5000,
+        levelCheckDays: 90,
+      },
       'mi',
     );
+    expect(values.oilType).toBe('5W-30');
     expect(values.oilChangeKm).toBe('10000');
-    expect(values.oilChangeDays).toBe('365');
-    expect(values.levelCheckKm).toBe('3106.856');
-    expect(values.levelCheckDays).toBe('');
+    // 365 d is not a whole number of months — shown honestly as days.
+    expect(values.oilChangeTime).toBe('365');
+    expect(values.oilChangeUnit).toBe('days');
+    // 90 d = exactly 3 months.
+    expect(values.levelCheckTime).toBe('3');
+    expect(values.levelCheckUnit).toBe('months');
   });
 });

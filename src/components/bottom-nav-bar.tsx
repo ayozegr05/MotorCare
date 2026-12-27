@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { DotsIcon, WrenchIcon } from '@/components/nav-icons';
+import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
+import { BellIcon } from '@/components/secondary-icons';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { MinTouchTarget, MotorColors, Spacing } from '@/constants/theme';
 
-export type NavSection = 'vehicles' | 'maintenance' | 'more';
+export type NavSection = 'vehicles' | 'maintenance' | 'reminders';
 
 interface NavItem {
   key: NavSection;
@@ -28,13 +29,13 @@ const ITEMS: NavItem[] = [
     key: 'maintenance',
     labelKey: 'nav.maintenance',
     onPress: () => router.replace('/maintenance'),
-    icon: (color) => <WrenchIcon size={22} color={color} />,
+    icon: (color) => <AppIcon name="wrench" size={24} color={color} />,
   },
   {
-    key: 'more',
-    labelKey: 'nav.more',
-    onPress: () => router.replace('/settings'),
-    icon: (color) => <DotsIcon size={22} color={color} />,
+    key: 'reminders',
+    labelKey: 'nav.reminders',
+    onPress: () => router.replace('/reminders'),
+    icon: (color) => <BellIcon size={24} color={color} />,
   },
 ];
 
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
     minHeight: MinTouchTarget,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.65,
   },
   label: {
     fontSize: 12,

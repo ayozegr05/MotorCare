@@ -12,10 +12,11 @@ export interface VehicleCardProps {
   vehicle: Vehicle;
   active: boolean;
   onPress: () => void;
-  onSetActive: () => void;
+  /** When omitted the active toggle is not rendered (picker contexts). */
+  onToggleActive?: () => void;
 }
 
-export function VehicleCard({ vehicle, active, onPress, onSetActive }: VehicleCardProps) {
+export function VehicleCard({ vehicle, active, onPress, onToggleActive }: VehicleCardProps) {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
 
@@ -57,15 +58,15 @@ export function VehicleCard({ vehicle, active, onPress, onSetActive }: VehicleCa
           </ThemedText>
         </View>
       </Pressable>
-      {!active ? (
+      {onToggleActive ? (
         <Pressable
-          onPress={onSetActive}
+          onPress={onToggleActive}
           accessibilityRole="button"
-          accessibilityState={{ selected: false }}
+          accessibilityState={{ selected: active }}
           style={({ pressed }) => [styles.setActive, pressed && styles.setActivePressed]}
         >
           <ThemedText type="smallBold" style={styles.setActiveText}>
-            {t('vehicles.setActive')}
+            {t(active ? 'vehicles.unsetActive' : 'vehicles.setActive')}
           </ThemedText>
         </Pressable>
       ) : null}
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
     minHeight: MinTouchTarget,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
   iconWrap: {
     width: 56,

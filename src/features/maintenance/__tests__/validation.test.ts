@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import type { NewMaintenanceRecord } from '@/features/maintenance/types';
+import type { MaintenanceRecord, NewMaintenanceRecord } from '@/features/maintenance/types';
 import {
   isValidISODate,
+  maintenanceRecordToFormValues,
   submitMaintenanceForm,
   validateMaintenanceInput,
   type MaintenanceFormValues,
@@ -14,9 +15,11 @@ const validForm: MaintenanceFormValues = {
   odometer: '45000',
   cost: '89.90',
   provider: 'Taller Norte',
+  atWorkshop: false,
   notes: 'Oil + filter',
   oilType: '',
   oilFilter: '',
+  oilFilterIncluded: false,
   oilLiters: '',
 };
 
@@ -56,8 +59,9 @@ describe('validateMaintenanceInput', () => {
         odometerKm: 45000,
         cost: 89.9,
         provider: 'Taller Norte',
+        atWorkshop: null,
         notes: 'Oil + filter',
-        oil: { oilType: null, oilFilter: null, liters: null },
+        oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
       },
     });
   });
@@ -77,9 +81,11 @@ describe('validateMaintenanceInput', () => {
         odometer: '',
         cost: '',
         provider: '',
+        atWorkshop: false,
         notes: '',
         oilType: '',
         oilFilter: '',
+        oilFilterIncluded: false,
         oilLiters: '',
       },
       7,
@@ -110,6 +116,13 @@ describe('validateMaintenanceInput', () => {
     const result = validateMaintenanceInput({ ...validForm, category: 'turbo' }, 7, 'km');
 
     expect(result).toEqual({ success: false, errors: { category: 'invalidCategory' } });
+  });
+
+  it('accepts the legacy "other" category so its records stay editable', () => {
+    const result = validateMaintenanceInput({ ...validForm, category: 'other' }, 7, 'km');
+
+    if (!result.success) throw new Error('legacy "other" should validate');
+    expect(result.data.category).toBe('other');
   });
 
   it('requires the date', () => {
@@ -164,6 +177,7 @@ describe('validateMaintenanceInput', () => {
     expect(result.data.oil).toEqual({
       oilType: '5W-30',
       oilFilter: 'Bosch P7157',
+      oilFilterIncluded: false,
       liters: 4.5,
     });
   });
@@ -172,7 +186,12 @@ describe('validateMaintenanceInput', () => {
     const result = validateMaintenanceInput(validForm, 7, 'km');
 
     if (!result.success) throw new Error('fixture should be valid');
-    expect(result.data.oil).toEqual({ oilType: null, oilFilter: null, liters: null });
+    expect(result.data.oil).toEqual({
+      oilType: null,
+      oilFilter: null,
+      oilFilterIncluded: false,
+      liters: null,
+    });
   });
 
   it('drops oil fields for non-oil categories', () => {
@@ -192,6 +211,32 @@ describe('validateMaintenanceInput', () => {
     expect(result).toEqual({ success: false, errors: { oilLiters: 'invalidLiters' } });
   });
 
+  it.each([
+    [true, true],
+    [false, false],
+    [null, null],
+  ])('parts records keep the explicit atWorkshop state %s as %s', (input, expected) => {
+    const result = validateMaintenanceInput(
+      { ...validForm, category: 'parts', atWorkshop: input },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.atWorkshop).toBe(expected);
+  });
+
+  it('nulls atWorkshop for non-parts categories', () => {
+    const result = validateMaintenanceInput(
+      { ...validForm, category: 'oil', atWorkshop: true },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.atWorkshop).toBeNull();
+  });
+
   it('reports multiple field errors at once', () => {
     const result = validateMaintenanceInput(
       {
@@ -200,9 +245,11 @@ describe('validateMaintenanceInput', () => {
         odometer: '-5',
         cost: '-1',
         provider: '',
+        atWorkshop: false,
         notes: '',
         oilType: '',
         oilFilter: '',
+        oilFilterIncluded: false,
         oilLiters: '',
       },
       7,
@@ -221,6 +268,68 @@ describe('validateMaintenanceInput', () => {
   });
 });
 
+describe('maintenanceRecordToFormValues', () => {
+  const record: MaintenanceRecord = {
+    id: 9,
+    vehicleId: 7,
+    category: 'oil',
+    performedAt: '2026-01-15',
+    odometerKm: 45000,
+    cost: 89.9,
+    provider: 'Taller Norte',
+    atWorkshop: null,
+    notes: 'Oil + filter',
+    oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
+    createdAt: '2026-01-15T10:00:00.000Z',
+    updatedAt: '2026-01-15T10:00:00.000Z',
+  };
+
+  it('pre-fills the stored oil filter text verbatim', () => {
+    expect(maintenanceRecordToFormValues(record, 'km').oilFilter).toBe('Bosch P7157');
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, true],
+  ])(
+    'pre-fills oilFilterIncluded %s as %s — legacy text checks the box, explicit false does not',
+    (stored, expected) => {
+      const values = maintenanceRecordToFormValues(
+        { ...record, oil: { ...record.oil!, oilFilterIncluded: stored } },
+        'km',
+      );
+      expect(values.oilFilterIncluded).toBe(expected);
+    },
+  );
+
+  it('pre-fills the checkbox unchecked with no flag and no legacy text', () => {
+    const values = maintenanceRecordToFormValues(
+      { ...record, oil: { ...record.oil!, oilFilter: null, oilFilterIncluded: null } },
+      'km',
+    );
+    expect(values.oilFilterIncluded).toBe(false);
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, null],
+  ])('pre-fills atWorkshop %s as %s — never collapsing NULL to false', (stored, expected) => {
+    const values = maintenanceRecordToFormValues(
+      { ...record, category: 'parts', atWorkshop: stored },
+      'km',
+    );
+    expect(values.atWorkshop).toBe(expected);
+  });
+
+  it('keeps the legacy "other" category in the pre-fill', () => {
+    expect(maintenanceRecordToFormValues({ ...record, category: 'other' }, 'km').category).toBe(
+      'other',
+    );
+  });
+});
+
 describe('submitMaintenanceForm', () => {
   it('persists the validated record and reports success', async () => {
     const persist = jest.fn<(r: NewMaintenanceRecord) => void>();
@@ -234,8 +343,9 @@ describe('submitMaintenanceForm', () => {
       odometerKm: 45000,
       cost: 89.9,
       provider: 'Taller Norte',
+      atWorkshop: null,
       notes: 'Oil + filter',
-      oil: { oilType: null, oilFilter: null, liters: null },
+      oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
     });
   });
 

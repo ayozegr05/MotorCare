@@ -113,6 +113,7 @@ describe('createMaintenanceRecord', () => {
       45000,
       89.9,
       'Taller Norte',
+      null,
       'Oil + filter',
       '2026-01-15T10:00:00.000Z',
       '2026-01-15T10:00:00.000Z',
@@ -130,7 +131,59 @@ describe('createMaintenanceRecord', () => {
       notes: null,
     });
 
-    expect(calls[0].params?.slice(3, 7)).toEqual([null, null, null, null]);
+    expect(calls[0].params?.slice(3, 8)).toEqual([null, null, null, null, null]);
+  });
+});
+
+describe('at_workshop flag', () => {
+  it('persists 1 for workshop-done parts and 0 for DIY', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: true });
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: false });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_records'));
+    expect(inserts[0].params?.[6]).toBe(1);
+    expect(inserts[1].params?.[6]).toBe(0);
+  });
+
+  it('persists NULL for a parts record without a workshop choice', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: null });
+
+    expect(calls[0].params?.[6]).toBeNull();
+  });
+
+  it('keeps NULL when updating other fields without a workshop choice', () => {
+    const { db, calls } = createFakeDb();
+    updateMaintenanceRecord(db, 3, {
+      category: 'parts',
+      performedAt: '2026-02-01T00:00:00.000Z',
+      odometerKm: 46000,
+      cost: 120,
+      provider: 'Taller Norte',
+      atWorkshop: null,
+      notes: null,
+    });
+
+    const update = calls.find((c) => c.sql.includes('UPDATE maintenance_records'));
+    expect(update?.params?.[5]).toBeNull();
+  });
+
+  it('nulls the flag for non-parts categories', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'oil', atWorkshop: true });
+
+    expect(calls[0].params?.[6]).toBeNull();
+  });
+
+  it.each([
+    [1, true],
+    [0, false],
+    [null, null],
+  ])('maps a stored %s back to atWorkshop %s', (stored, expected) => {
+    const { db } = createFakeDb([{ ...recordRow, category: 'parts', at_workshop: stored }]);
+
+    expect(getMaintenanceRecordById(db, 3)?.atWorkshop).toBe(expected);
   });
 });
 
@@ -171,7 +224,7 @@ describe('deleteMaintenanceRecord', () => {
 });
 
 describe('oil details', () => {
-  const oil = { oilType: '5W-30', oilFilter: 'Bosch P7157', liters: 4.5 };
+  const oil = { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: true, liters: 4.5 };
 
   it('inserts the detail row with bound parameters on create', () => {
     const { db, calls } = createFakeDb();
@@ -179,7 +232,7 @@ describe('oil details', () => {
 
     const detailInsert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_oil_details'));
     expect(detailInsert).toBeDefined();
-    expect(detailInsert?.params).toEqual([3, '5W-30', 'Bosch P7157', 4.5]);
+    expect(detailInsert?.params).toEqual([3, '5W-30', 'Bosch P7157', 1, 4.5]);
   });
 
   it('does not insert a detail row when the record has no oil data', () => {
@@ -201,7 +254,7 @@ describe('oil details', () => {
         cost: 120,
         provider: null,
         notes: null,
-        oil: { oilType: '0W-20', oilFilter: null, liters: 5 },
+        oil: { oilType: '0W-20', oilFilter: null, oilFilterIncluded: false, liters: 5 },
       },
       '2026-02-02T00:00:00.000Z',
     );
@@ -209,7 +262,7 @@ describe('oil details', () => {
     const detailDelete = calls.find((c) => c.sql.includes('DELETE FROM maintenance_oil_details'));
     expect(detailDelete?.params).toEqual([3]);
     const detailInsert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_oil_details'));
-    expect(detailInsert?.params).toEqual([3, '0W-20', null, 5]);
+    expect(detailInsert?.params).toEqual([3, '0W-20', null, 0, 5]);
   });
 
   it('clears stored details when the update carries none', () => {
@@ -262,6 +315,7 @@ describe('oil details', () => {
       46000,
       120,
       null,
+      null,
       'Front pads',
       expect.any(String),
       3,
@@ -288,7 +342,13 @@ describe('oil details', () => {
   });
 
   it('maps joined oil columns into record.oil', () => {
-    const joinedRow = { ...recordRow, oil_type: '5W-30', oil_filter: 'Bosch P7157', liters: 4.5 };
+    const joinedRow = {
+      ...recordRow,
+      oil_type: '5W-30',
+      oil_filter: 'Bosch P7157',
+      oil_filter_included: 1,
+      liters: 4.5,
+    };
     const { db } = createFakeDb([joinedRow]);
 
     const record = getMaintenanceRecordById(db, 3);
@@ -354,21 +414,29 @@ describe('atomic writes', () => {
     record_id: number;
     oil_type: string | null;
     oil_filter: string | null;
+    oil_filter_included?: number | null;
     liters: number | null;
   };
+  type VehicleRow = { id: number; odometer_km: number };
 
   function statefulDb(
-    seed: { records?: Record<string, unknown>[]; details?: DetailRow[] } = {},
-    failOn?: 'detailInsert' | 'detailDelete',
+    seed: {
+      records?: Record<string, unknown>[];
+      details?: DetailRow[];
+      vehicles?: VehicleRow[];
+    } = {},
+    failOn?: 'detailInsert' | 'detailDelete' | 'vehicleUpdate',
   ) {
     const records = new Map((seed.records ?? []).map((r) => [r.id as number, { ...r }]));
     const details = new Map((seed.details ?? []).map((d) => [d.record_id, { ...d }]));
+    const vehicles = new Map((seed.vehicles ?? []).map((v) => [v.id, { ...v }]));
     let nextId = Math.max(0, ...records.keys()) + 1;
 
     const db: MaintenanceDatabase = {
       withTransactionSync(task) {
         const recordsSnapshot = new Map(records);
         const detailsSnapshot = new Map(details);
+        const vehiclesSnapshot = new Map(vehicles);
         try {
           task();
         } catch (error) {
@@ -377,6 +445,8 @@ describe('atomic writes', () => {
           recordsSnapshot.forEach((v, k) => records.set(k, v));
           details.clear();
           detailsSnapshot.forEach((v, k) => details.set(k, v));
+          vehicles.clear();
+          vehiclesSnapshot.forEach((v, k) => vehicles.set(k, v));
           throw error;
         }
       },
@@ -391,9 +461,10 @@ describe('atomic writes', () => {
             odometer_km: params[3],
             cost: params[4],
             provider: params[5],
-            notes: params[6],
-            created_at: params[7],
-            updated_at: params[8],
+            at_workshop: params[6],
+            notes: params[7],
+            created_at: params[8],
+            updated_at: params[9],
           });
           return { lastInsertRowId: id };
         }
@@ -410,8 +481,9 @@ describe('atomic writes', () => {
               odometer_km: params[2],
               cost: params[3],
               provider: params[4],
-              notes: params[5],
-              updated_at: params[6],
+              at_workshop: params[5],
+              notes: params[6],
+              updated_at: params[7],
             });
           }
           return { lastInsertRowId: id };
@@ -431,9 +503,20 @@ describe('atomic writes', () => {
             record_id: params[0] as number,
             oil_type: params[1] as string | null,
             oil_filter: params[2] as string | null,
-            liters: params[3] as number | null,
+            oil_filter_included: params[3] as number | null,
+            liters: params[4] as number | null,
           });
           return { lastInsertRowId: 1 };
+        }
+        if (sql.includes('UPDATE vehicles')) {
+          if (failOn === 'vehicleUpdate') {
+            throw new Error('vehicle update failed');
+          }
+          const vehicle = vehicles.get(params[2] as number);
+          if (vehicle && vehicle.odometer_km < (params[3] as number)) {
+            vehicles.set(vehicle.id, { ...vehicle, odometer_km: params[0] as number });
+          }
+          return { lastInsertRowId: 0 };
         }
         if (sql.includes('DELETE FROM maintenance_records')) {
           records.delete(params[0] as number);
@@ -452,11 +535,12 @@ describe('atomic writes', () => {
           ...row,
           oil_type: detail?.oil_type ?? null,
           oil_filter: detail?.oil_filter ?? null,
+          oil_filter_included: detail?.oil_filter_included ?? null,
           liters: detail?.liters ?? null,
         } as never;
       },
     };
-    return { db, records, details };
+    return { db, records, details, vehicles };
   }
 
   const storedOilRow = { ...recordRow, category: 'oil' };
@@ -491,7 +575,7 @@ describe('atomic writes', () => {
         cost: 120,
         provider: 'New Shop',
         notes: 'changed',
-        oil: { oilType: '0W-20', oilFilter: null, liters: 5 },
+        oil: { oilType: '0W-20', oilFilter: null, oilFilterIncluded: false, liters: 5 },
       }),
     ).toThrow('detail insert failed');
 
@@ -528,7 +612,7 @@ describe('atomic writes', () => {
 
     const created = createMaintenanceRecord(db, {
       ...newRecord,
-      oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', liters: 4.5 },
+      oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: true, liters: 4.5 },
     });
     expect(records.get(created.id)?.category).toBe('oil');
     expect(details.get(created.id)?.oil_type).toBe('5W-30');
@@ -546,7 +630,110 @@ describe('atomic writes', () => {
     expect(details.has(created.id)).toBe(false);
   });
 
+  describe('vehicle odometer sync', () => {
+    const vehicle = { id: 7, odometer_km: 165550 };
+    const oilRow = { ...recordRow, category: 'oil' };
+
+    it('create at 190000 advances the vehicle odometer in the same transaction', () => {
+      const { db, vehicles } = statefulDb({ vehicles: [vehicle] });
+
+      createMaintenanceRecord(db, { ...newRecord, odometerKm: 190000 });
+
+      expect(vehicles.get(7)?.odometer_km).toBe(190000);
+    });
+
+    it('create with a lower odometer never moves the vehicle backwards', () => {
+      const { db, vehicles } = statefulDb({ vehicles: [vehicle] });
+
+      createMaintenanceRecord(db, { ...newRecord, odometerKm: 45000 });
+      expect(vehicles.get(7)?.odometer_km).toBe(165550);
+
+      createMaintenanceRecord(db, { ...newRecord, odometerKm: null });
+      expect(vehicles.get(7)?.odometer_km).toBe(165550);
+    });
+
+    it('update to a higher odometer advances the vehicle', () => {
+      const { db, vehicles } = statefulDb({ records: [oilRow], vehicles: [vehicle] });
+
+      updateMaintenanceRecord(db, 3, {
+        category: 'oil',
+        performedAt: '2026-02-01T00:00:00.000Z',
+        odometerKm: 190000,
+        cost: null,
+        provider: null,
+        notes: null,
+      });
+
+      expect(vehicles.get(7)?.odometer_km).toBe(190000);
+    });
+
+    it('update to a lower odometer never moves the vehicle backwards', () => {
+      const { db, vehicles } = statefulDb({
+        records: [{ ...oilRow, odometer_km: 190000 }],
+        vehicles: [{ id: 7, odometer_km: 190000 }],
+      });
+
+      updateMaintenanceRecord(db, 3, {
+        category: 'oil',
+        performedAt: '2026-02-01T00:00:00.000Z',
+        odometerKm: 45000,
+        cost: null,
+        provider: null,
+        notes: null,
+      });
+
+      expect(vehicles.get(7)?.odometer_km).toBe(190000);
+    });
+
+    it('writes the canonical kilometre value regardless of display unit', () => {
+      const { db, vehicles } = statefulDb({
+        vehicles: [{ id: 7, odometer_km: 165550 }],
+      });
+
+      // The record's odometerKm is already canonical km — stored verbatim.
+      createMaintenanceRecord(db, { ...newRecord, odometerKm: 190000.5 });
+      expect(vehicles.get(7)?.odometer_km).toBe(190000.5);
+    });
+
+    it('a failing vehicle update rolls back the whole create', () => {
+      const { db, records, vehicles } = statefulDb({ vehicles: [vehicle] }, 'vehicleUpdate');
+
+      expect(() => createMaintenanceRecord(db, { ...newRecord, odometerKm: 190000 })).toThrow(
+        'vehicle update failed',
+      );
+      expect(records.size).toBe(0);
+      expect(vehicles.get(7)?.odometer_km).toBe(165550);
+    });
+
+    it('a failing vehicle update rolls back the whole update', () => {
+      const { db, records, vehicles } = statefulDb(
+        { records: [oilRow], vehicles: [vehicle] },
+        'vehicleUpdate',
+      );
+
+      expect(() =>
+        updateMaintenanceRecord(db, 3, {
+          category: 'oil',
+          performedAt: '2026-02-01T00:00:00.000Z',
+          odometerKm: 190000,
+          cost: 120,
+          provider: null,
+          notes: null,
+        }),
+      ).toThrow('vehicle update failed');
+
+      expect(records.get(3)?.performed_at).toBe('2026-01-15T00:00:00.000Z');
+      expect(vehicles.get(7)?.odometer_km).toBe(165550);
+    });
+  });
+
   function storedDetailToOil(detail: DetailRow) {
-    return { oilType: detail.oil_type, oilFilter: detail.oil_filter, liters: detail.liters };
+    return {
+      oilType: detail.oil_type,
+      oilFilter: detail.oil_filter,
+      oilFilterIncluded:
+        detail.oil_filter_included == null ? null : detail.oil_filter_included === 1,
+      liters: detail.liters,
+    };
   }
 });

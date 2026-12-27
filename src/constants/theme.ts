@@ -113,6 +113,8 @@ export const FontSize = {
   code: 12,
   small: 14,
   body: 16,
+  /** Card section titles ("Datos del vehículo", "Mantenimiento de aceite", …). */
+  cardTitle: 17,
   subtitle: 32,
   title: 48,
 } as const;

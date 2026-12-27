@@ -47,8 +47,9 @@ describe('vehicle_oil_maintenance migration (id 4)', () => {
 
     applyMigrations(db, migrations);
 
-    expect(calls.indexOf('PRAGMA user_version = 4')).toBeGreaterThan(calls.lastIndexOf('BEGIN'));
-    expect(calls.lastIndexOf('COMMIT')).toBeGreaterThan(calls.indexOf('PRAGMA user_version = 4'));
+    const pragma = calls.indexOf('PRAGMA user_version = 4');
+    expect(pragma).toBeGreaterThan(calls.lastIndexOf('BEGIN', pragma - 1));
+    expect(calls.indexOf('COMMIT', pragma)).toBeGreaterThan(pragma);
   });
 
   it('rolls back migration 4 when a statement fails, leaving version 3 applied', () => {

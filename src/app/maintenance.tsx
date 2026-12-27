@@ -1,39 +1,55 @@
 import { Stack, router } from 'expo-router';
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNavBar } from '@/components/bottom-nav-bar';
-import { WrenchIcon } from '@/components/nav-icons';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
-import {
-  MaxContentWidth,
-  MinTouchTarget,
-  MotorColors,
-  Radii,
-  Shadows,
-  Spacing,
-} from '@/constants/theme';
-import { MaintenanceRecordCard } from '@/features/maintenance/maintenance-record-card';
-import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
+import { MaxContentWidth, MinTouchTarget, MotorColors, Radii, Spacing } from '@/constants/theme';
+import { saveLastConsultedVehicleId } from '@/features/vehicles/active-vehicle';
+import { useGarage } from '@/features/vehicles/use-vehicles';
+import { VehicleCard } from '@/features/vehicles/vehicle-card';
+import type { Vehicle } from '@/features/vehicles/types';
 
-export default function MaintenanceScreen() {
+/**
+ * Active ("in use") vehicles first; the rest keep their stable list order.
+ */
+function orderBySelection(vehicles: Vehicle[], activeIds: Set<number>): Vehicle[] {
+  return [...vehicles].sort((a, b) => Number(activeIds.has(b.id)) - Number(activeIds.has(a.id)));
+}
+
+/**
+ * Maintenance tab entry — always asks which vehicle to consult instead of
+ * silently opening the remembered one. Picking a card stores the selection
+ * as the remembered vehicle and opens its contextual maintenance.
+ */
+export default function MaintenanceVehiclePickerScreen() {
   const { t } = useTranslation();
-  const { vehicle, records, loading, error, refresh } = useMaintenanceRecords();
+  const { vehicles, activeVehicleIds, loading, error, actionError, refresh } = useGarage();
+
+  const activeIds = useMemo(() => new Set(activeVehicleIds), [activeVehicleIds]);
+  const ordered = useMemo(() => orderBySelection(vehicles, activeIds), [vehicles, activeIds]);
+
+  const select = (vehicleId: number) => {
+    // Consulting a vehicle never marks it active — "active" is a manual
+    // "in use" flag toggled from the garage. The last-consulted id is only
+    // a fallback context for flows launched without a vehicle.
+    saveLastConsultedVehicleId(vehicleId).catch((saveError) =>
+      console.error('Last consulted vehicle could not be saved', saveError),
+    );
+    router.push(`/maintenance/vehicle/${vehicleId}`);
+  };
 
   return (
     <ThemedView style={styles.container}>
       {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-        <ScreenHeader
-          title={t('maintenance.title')}
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
-          onBack={() => router.replace('/')}
-        />
+        <ScreenHeader title={t('maintenance.selectVehicle')} onBack={() => router.replace('/')} />
         <View style={styles.content}>
           {loading ? (
             <ThemedView style={styles.centered}>
@@ -46,7 +62,7 @@ export default function MaintenanceScreen() {
             <ThemedView style={styles.centered}>
               <ThemedText type="smallBold">{t('states.errorTitle')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-                {t('maintenance.loadError')}
+                {t('garage.loadError')}
               </ThemedText>
               <Pressable
                 onPress={refresh}
@@ -58,24 +74,25 @@ export default function MaintenanceScreen() {
                 </ThemedText>
               </Pressable>
             </ThemedView>
-          ) : vehicle === null ? (
+          ) : vehicles.length === 0 ? (
             <ThemedView style={styles.centered}>
               <View style={styles.emptyIconWrap}>
                 <VehicleIcon variant="car" size={52} />
               </View>
               <ThemedText type="default" style={styles.emptyTitle}>
-                {t('maintenance.noActiveTitle')}
+                {t('garage.emptyTitle')}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-                {t('maintenance.noActiveBody')}
+                {t('garage.emptyDescription')}
               </ThemedText>
               <Pressable
-                onPress={() => router.replace('/')}
+                onPress={() => router.push('/vehicle/new')}
                 accessibilityRole="button"
+                accessibilityLabel={t('garage.addVehicle')}
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
               >
                 <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                  {t('maintenance.goToGarage')}
+                  {t('garage.addVehicle')}
                 </ThemedText>
               </Pressable>
             </ThemedView>
@@ -85,49 +102,21 @@ export default function MaintenanceScreen() {
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
             >
-              {records.length === 0 ? (
-                <View style={styles.empty}>
-                  <View style={styles.emptyIconWrap}>
-                    <WrenchIcon size={52} color={MotorColors.petroleum} />
-                  </View>
-                  <ThemedText type="default" style={styles.emptyTitle}>
-                    {t('maintenance.emptyTitle')}
-                  </ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>
-                    {t('maintenance.emptyBody')}
-                  </ThemedText>
-                  <Pressable
-                    onPress={() => router.push('/maintenance/new')}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-                  >
-                    <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                      {t('maintenance.addRecord')}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-              ) : (
-                records.map((record) => (
-                  <MaintenanceRecordCard
-                    key={record.id}
-                    record={record}
-                    vehicle={vehicle}
-                    onPress={() => router.push(`/maintenance/${record.id}`)}
-                  />
-                ))
-              )}
+              {actionError ? (
+                <ThemedText type="small" style={styles.actionError}>
+                  {t('vehicles.setActiveError')}
+                </ThemedText>
+              ) : null}
+              {ordered.map((vehicle) => (
+                <VehicleCard
+                  key={vehicle.id}
+                  vehicle={vehicle}
+                  active={activeIds.has(vehicle.id)}
+                  onPress={() => select(vehicle.id)}
+                />
+              ))}
             </ScrollView>
           )}
-          {vehicle !== null && !loading && !error ? (
-            <Pressable
-              onPress={() => router.push('/maintenance/new')}
-              accessibilityRole="button"
-              accessibilityLabel={t('maintenance.addRecord')}
-              style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
-            >
-              <ThemedText style={styles.fabIcon}>+</ThemedText>
-            </Pressable>
-          ) : null}
         </View>
         <BottomNavBar active="maintenance" />
       </SafeAreaView>
@@ -175,19 +164,13 @@ const styles = StyleSheet.create({
     color: MotorColors.surface,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.65,
   },
   list: {
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
     paddingBottom: Spacing.six,
-  },
-  empty: {
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.six,
-    paddingHorizontal: Spacing.four,
   },
   emptyIconWrap: {
     width: 96,
@@ -203,24 +186,8 @@ const styles = StyleSheet.create({
     color: MotorColors.text,
     textAlign: 'center',
   },
-  fab: {
-    position: 'absolute',
-    right: Spacing.four,
-    bottom: Spacing.four,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: MotorColors.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadows.card,
-    shadowOpacity: 0.2,
-    elevation: 4,
-  },
-  fabIcon: {
-    color: MotorColors.surface,
-    fontSize: 28,
-    lineHeight: 32,
-    fontWeight: 600,
+  actionError: {
+    color: MotorColors.error,
+    textAlign: 'center',
   },
 });

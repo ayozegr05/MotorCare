@@ -15,6 +15,8 @@ import { convertOdometerText, parseUserNumber, toCanonicalKm } from '@/features/
 import type { DistanceUnit } from '@/features/vehicles/types';
 
 export interface OilMaintenanceConfig {
+  /** Recommended oil type/viscosity (e.g. "10W-40"); null = not configured. */
+  oilType: string | null;
   /** Canonical kilometres between oil changes; null = not configured. */
   oilChangeKm: number | null;
   /** Days between oil changes; null = not configured. */
@@ -27,6 +29,7 @@ export interface OilMaintenanceConfig {
 
 interface OilMaintenanceRow {
   vehicle_id: number;
+  oil_type: string | null;
   oil_change_km: number | null;
   oil_change_days: number | null;
   level_check_km: number | null;
@@ -40,7 +43,7 @@ export function getOilMaintenanceConfig(
   vehicleId: number,
 ): OilMaintenanceConfig | null {
   const row = db.getFirstSync<OilMaintenanceRow>(
-    `SELECT vehicle_id, oil_change_km, oil_change_days,
+    `SELECT vehicle_id, oil_type, oil_change_km, oil_change_days,
             level_check_km, level_check_days, updated_at
      FROM vehicle_oil_maintenance WHERE vehicle_id = ?`,
     [vehicleId],
@@ -49,6 +52,7 @@ export function getOilMaintenanceConfig(
     return null;
   }
   return {
+    oilType: row.oil_type,
     oilChangeKm: row.oil_change_km,
     oilChangeDays: row.oil_change_days,
     levelCheckKm: row.level_check_km,
@@ -56,8 +60,35 @@ export function getOilMaintenanceConfig(
   };
 }
 
-function hasAnyInterval(config: OilMaintenanceConfig): boolean {
+/** Maximum quick-pick chips under the oil-type field. */
+const MAX_USED_OIL_TYPES = 6;
+
+/**
+ * Oil types the user actually uses, most frequent first — vehicle configs and
+ * recorded oil changes count equally. Case-insensitive grouping so "10w-40"
+ * and "10W-40" are one entry. These feed the quick-pick chips: generic
+ * "most common" grades would just be a guess.
+ */
+export function listUsedOilTypes(db: MaintenanceDatabase): string[] {
+  const rows = db.getAllSync<{ oil_type: string }>(
+    `SELECT TRIM(oil_type) AS oil_type, COUNT(*) AS uses
+     FROM (
+       SELECT oil_type FROM vehicle_oil_maintenance
+       UNION ALL
+       SELECT oil_type FROM maintenance_oil_details
+     )
+     WHERE oil_type IS NOT NULL AND TRIM(oil_type) != ''
+     GROUP BY TRIM(oil_type) COLLATE NOCASE
+     ORDER BY uses DESC, oil_type COLLATE NOCASE ASC`,
+    [],
+  );
+  return rows.map((row) => row.oil_type).slice(0, MAX_USED_OIL_TYPES);
+}
+
+/** True when at least one interval or the oil type is configured. */
+export function hasOilMaintenanceConfig(config: OilMaintenanceConfig): boolean {
   return (
+    config.oilType !== null ||
     config.oilChangeKm !== null ||
     config.oilChangeDays !== null ||
     config.levelCheckKm !== null ||
@@ -76,16 +107,17 @@ export function saveOilMaintenanceConfig(
   config: OilMaintenanceConfig,
   now: string = new Date().toISOString(),
 ): void {
-  if (!hasAnyInterval(config)) {
+  if (!hasOilMaintenanceConfig(config)) {
     db.runSync('DELETE FROM vehicle_oil_maintenance WHERE vehicle_id = ?', [vehicleId]);
     return;
   }
   db.runSync(
     `INSERT INTO vehicle_oil_maintenance (
-      vehicle_id, oil_change_km, oil_change_days,
+      vehicle_id, oil_type, oil_change_km, oil_change_days,
       level_check_km, level_check_days, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (vehicle_id) DO UPDATE SET
+      oil_type = excluded.oil_type,
       oil_change_km = excluded.oil_change_km,
       oil_change_days = excluded.oil_change_days,
       level_check_km = excluded.level_check_km,
@@ -93,6 +125,7 @@ export function saveOilMaintenanceConfig(
       updated_at = excluded.updated_at`,
     [
       vehicleId,
+      config.oilType,
       config.oilChangeKm,
       config.oilChangeDays,
       config.levelCheckKm,
@@ -102,12 +135,20 @@ export function saveOilMaintenanceConfig(
   );
 }
 
-/** Raw form values as the user typed them; distance fields in the vehicle's preferred unit. */
+/** Days used internally per month — the UI offers months or days, storage is always days. */
+export const DAYS_PER_MONTH = 30;
+
+/** Time unit the user picks per interval: months (common) or exact days. */
+export type OilTimeUnit = 'months' | 'days';
+
+/** Raw form values as the user typed them; distance in the vehicle's preferred unit. */
 export interface OilIntervalFormValues {
+  oilType: string;
   oilChangeKm: string;
-  oilChangeDays: string;
-  levelCheckKm: string;
-  levelCheckDays: string;
+  oilChangeTime: string;
+  oilChangeUnit: OilTimeUnit;
+  levelCheckTime: string;
+  levelCheckUnit: OilTimeUnit;
 }
 
 export type OilIntervalField = keyof OilIntervalFormValues;
@@ -115,7 +156,9 @@ export type OilIntervalField = keyof OilIntervalFormValues;
 /**
  * Pre-fill values for the intervals form, as strings the user sees. Distance
  * fields convert canonical km into the vehicle's preferred unit with the
- * same rounding rule as the odometer display.
+ * same rounding rule as the odometer display. Stored days are shown in
+ * months when they divide evenly (the common "12 months" case), otherwise
+ * in exact days — what was stored is what is shown, never re-interpreted.
  */
 export function oilConfigToFormValues(
   config: OilMaintenanceConfig | null,
@@ -123,13 +166,49 @@ export function oilConfigToFormValues(
 ): OilIntervalFormValues {
   const kmText = (km: number | null) =>
     km === null ? '' : convertOdometerText(String(toCanonicalKm(km, 'km')), 'km', distanceUnit);
-  const dayText = (days: number | null) => (days === null ? '' : String(days));
-  return {
-    oilChangeKm: kmText(config?.oilChangeKm ?? null),
-    oilChangeDays: dayText(config?.oilChangeDays ?? null),
-    levelCheckKm: kmText(config?.levelCheckKm ?? null),
-    levelCheckDays: dayText(config?.levelCheckDays ?? null),
+  const timeField = (days: number | null): { time: string; unit: OilTimeUnit } => {
+    if (days === null) {
+      return { time: '', unit: 'months' };
+    }
+    return days % DAYS_PER_MONTH === 0
+      ? { time: String(days / DAYS_PER_MONTH), unit: 'months' }
+      : { time: String(days), unit: 'days' };
   };
+  const oilChange = timeField(config?.oilChangeDays ?? null);
+  const levelCheck = timeField(config?.levelCheckDays ?? null);
+  return {
+    oilType: config?.oilType ?? '',
+    oilChangeKm: kmText(config?.oilChangeKm ?? null),
+    oilChangeTime: oilChange.time,
+    oilChangeUnit: oilChange.unit,
+    levelCheckTime: levelCheck.time,
+    levelCheckUnit: levelCheck.unit,
+  };
+}
+
+/**
+ * Switches a time interval between months and days, converting the entered
+ * value when it survives the switch (months→days ×30 is always exact;
+ * days→months only when divisible — otherwise the text stays and the integer
+ * validation message guides the fix).
+ */
+export function changeOilTimeUnit(
+  values: OilIntervalFormValues,
+  which: 'oilChange' | 'levelCheck',
+  unit: OilTimeUnit,
+): OilIntervalFormValues {
+  const timeField = which === 'oilChange' ? 'oilChangeTime' : 'levelCheckTime';
+  const unitField = which === 'oilChange' ? 'oilChangeUnit' : 'levelCheckUnit';
+  const parsed = parseUserNumber(values[timeField].trim());
+  let time = values[timeField];
+  if (Number.isFinite(parsed) && parsed > 0) {
+    if (unit === 'days') {
+      time = String(parsed * DAYS_PER_MONTH);
+    } else if (parsed % DAYS_PER_MONTH === 0) {
+      time = String(parsed / DAYS_PER_MONTH);
+    }
+  }
+  return { ...values, [unitField]: unit, [timeField]: time };
 }
 
 export type OilIntervalValidation =
@@ -146,10 +225,19 @@ function parseOptionalPositive(text: string): number | null | 'invalid' {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 'invalid';
 }
 
+/** Parses one optional time field: empty → null; otherwise a positive whole number. */
+function parseOptionalPositiveInt(text: string): number | null | 'invalid' {
+  const parsed = parseOptionalPositive(text);
+  return parsed !== 'invalid' && parsed !== null && !Number.isInteger(parsed) ? 'invalid' : parsed;
+}
+
 /**
- * Validates the four interval fields. Empty is allowed (not configured);
- * entered values must be positive — days must additionally be whole days.
- * Distance fields convert to canonical kilometres through the vehicle's unit.
+ * Validates the interval fields. Empty is allowed (not configured); entered
+ * values must be positive, and time intervals (months or days) must be whole.
+ * Distance converts to canonical kilometres through the vehicle's unit;
+ * months are stored as days (×30). `levelCheckKm` is not user-configurable —
+ * km-based level checks need a live odometer the app does not have, so the
+ * column keeps legacy data but new saves always write null.
  */
 export function validateOilIntervals(
   values: OilIntervalFormValues,
@@ -157,32 +245,24 @@ export function validateOilIntervals(
 ): OilIntervalValidation {
   const errors: Partial<Record<OilIntervalField, 'invalidInterval'>> = {};
 
-  const kmFields = [
-    ['oilChangeKm', values.oilChangeKm],
-    ['levelCheckKm', values.levelCheckKm],
-  ] as const;
-  const dayFields = [
-    ['oilChangeDays', values.oilChangeDays],
-    ['levelCheckDays', values.levelCheckDays],
+  const parsedKm = parseOptionalPositive(values.oilChangeKm);
+  if (parsedKm === 'invalid') {
+    errors.oilChangeKm = 'invalidInterval';
+  }
+
+  const timeFields = [
+    ['oilChangeTime', values.oilChangeTime, values.oilChangeUnit],
+    ['levelCheckTime', values.levelCheckTime, values.levelCheckUnit],
   ] as const;
 
-  const parsedKm: Record<string, number | null> = {};
-  for (const [field, text] of kmFields) {
-    const parsed = parseOptionalPositive(text);
+  const parsedDays: Record<string, number | null> = {};
+  for (const [field, text, unit] of timeFields) {
+    const parsed = parseOptionalPositiveInt(text);
     if (parsed === 'invalid') {
       errors[field] = 'invalidInterval';
     } else {
-      parsedKm[field] = parsed;
-    }
-  }
-
-  const parsedDays: Record<string, number | null> = {};
-  for (const [field, text] of dayFields) {
-    const parsed = parseOptionalPositive(text);
-    if (parsed === 'invalid' || (parsed !== null && !Number.isInteger(parsed))) {
-      errors[field] = 'invalidInterval';
-    } else {
-      parsedDays[field] = parsed;
+      parsedDays[field] =
+        parsed === null ? null : unit === 'months' ? parsed * DAYS_PER_MONTH : parsed;
     }
   }
 
@@ -193,12 +273,12 @@ export function validateOilIntervals(
   return {
     success: true,
     data: {
+      oilType: values.oilType.trim() || null,
       oilChangeKm:
-        parsedKm.oilChangeKm === null ? null : toCanonicalKm(parsedKm.oilChangeKm, distanceUnit),
-      oilChangeDays: parsedDays.oilChangeDays,
-      levelCheckKm:
-        parsedKm.levelCheckKm === null ? null : toCanonicalKm(parsedKm.levelCheckKm, distanceUnit),
-      levelCheckDays: parsedDays.levelCheckDays,
+        parsedKm === null || parsedKm === 'invalid' ? null : toCanonicalKm(parsedKm, distanceUnit),
+      oilChangeDays: parsedDays.oilChangeTime,
+      levelCheckKm: null,
+      levelCheckDays: parsedDays.levelCheckTime,
     },
   };
 }

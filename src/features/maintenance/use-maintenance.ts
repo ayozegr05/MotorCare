@@ -21,7 +21,10 @@ import {
   type MaintenanceDatabase,
 } from '@/features/maintenance/repository';
 import type { MaintenanceRecord } from '@/features/maintenance/types';
-import { resolveActiveVehicleId } from '@/features/vehicles/active-vehicle';
+import {
+  resolveActiveVehicleIds,
+  resolveLastConsultedVehicleId,
+} from '@/features/vehicles/active-vehicle';
 import { getVehicleById, type VehicleDatabase } from '@/features/vehicles/repository';
 import type { Vehicle } from '@/features/vehicles/types';
 
@@ -34,15 +37,25 @@ export interface MaintenanceData {
 }
 
 /**
- * Resolves the active vehicle and loads its maintenance records. A vehicle
- * that resolves as missing or archived surfaces as `vehicle: null` — the
- * screen shows an honest empty state rather than another vehicle's history.
- * Storage/database failures propagate so the screen can show error + retry.
+ * Loads the maintenance records of one vehicle — the explicitly requested
+ * `vehicleId` when given, otherwise the last consulted vehicle, and finally
+ * the first active ("in use") one. A
+ * vehicle that resolves as missing or archived surfaces as `vehicle: null` —
+ * the screen shows an honest empty state rather than another vehicle's
+ * history. Storage/database failures propagate so the screen can show
+ * error + retry.
  */
-export async function loadMaintenanceData(db: MaintenanceScreenDatabase): Promise<MaintenanceData> {
-  const activeId = await resolveActiveVehicleId(db);
-  const vehicle = activeId === null ? null : getVehicleById(db, activeId);
-  if (!vehicle) {
+export async function loadMaintenanceData(
+  db: MaintenanceScreenDatabase,
+  vehicleId?: number,
+): Promise<MaintenanceData> {
+  const id =
+    vehicleId ??
+    (await resolveLastConsultedVehicleId(db)) ??
+    (await resolveActiveVehicleIds(db))[0] ??
+    null;
+  const vehicle = id === null ? null : getVehicleById(db, id);
+  if (!vehicle || vehicle.archivedAt !== null) {
     return { vehicle: null, records: [] };
   }
   return { vehicle, records: listMaintenanceRecordsForVehicle(db, vehicle.id) };
@@ -53,7 +66,7 @@ export interface MaintenanceState extends MaintenanceData {
   error: boolean;
 }
 
-export function useMaintenanceRecords() {
+export function useMaintenanceRecords(vehicleId?: number) {
   const [state, setState] = useState<MaintenanceState>({
     vehicle: null,
     records: [],
@@ -64,7 +77,7 @@ export function useMaintenanceRecords() {
   const refresh = useCallback(async () => {
     setState((s) => ({ ...s, loading: true, error: false }));
     try {
-      const data = await loadMaintenanceData(getDatabase());
+      const data = await loadMaintenanceData(getDatabase(), vehicleId);
       setState({ ...data, loading: false, error: false });
     } catch (loadError) {
       console.error('Maintenance records could not be loaded', loadError);
@@ -72,7 +85,7 @@ export function useMaintenanceRecords() {
     } finally {
       setState((s) => ({ ...s, loading: false }));
     }
-  }, []);
+  }, [vehicleId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -140,6 +153,45 @@ export function useOilMaintenance(vehicleId: number) {
   return { ...state, refresh };
 }
 
+export interface VehicleRecordsState {
+  records: MaintenanceRecord[];
+  loading: boolean;
+  error: boolean;
+}
+
+/**
+ * Full record list for one specific vehicle — used by the vehicle detail
+ * "Mantenimiento" section. Scoped by `vehicle_id` at the repository level.
+ */
+export function useVehicleRecords(vehicleId: number) {
+  const [state, setState] = useState<VehicleRecordsState>({
+    records: [],
+    loading: true,
+    error: false,
+  });
+
+  const refresh = useCallback(async () => {
+    setState((s) => ({ ...s, loading: true, error: false }));
+    try {
+      const records = listMaintenanceRecordsForVehicle(getDatabase(), vehicleId);
+      setState({ records, loading: false, error: false });
+    } catch (loadError) {
+      console.error('Vehicle maintenance records could not be loaded', loadError);
+      setState((s) => ({ ...s, error: true }));
+    } finally {
+      setState((s) => ({ ...s, loading: false }));
+    }
+  }, [vehicleId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  return { ...state, refresh };
+}
+
 export interface MaintenanceRecordData {
   /** Active vehicle the record must belong to; null when none is selected. */
   vehicle: Vehicle | null;
@@ -148,22 +200,23 @@ export interface MaintenanceRecordData {
 }
 
 /**
- * Loads one record scoped to the active vehicle. A record that does not exist
- * or belongs to a different vehicle surfaces as `record: null` — the screen
- * shows an honest not-found state and never exposes another vehicle's data.
- * Storage/database failures propagate so the screen can show error + retry.
+ * Loads one record resolved through its own vehicle — the record detail must
+ * work regardless of which vehicle was consulted last. A missing record, or
+ * one whose vehicle no longer exists or is archived, surfaces as
+ * `record: null` — the screen shows an honest not-found state and never
+ * exposes stale data. Storage/database failures propagate so the screen can
+ * show error + retry.
  */
 export async function loadMaintenanceRecordData(
   db: MaintenanceScreenDatabase,
   recordId: number,
 ): Promise<MaintenanceRecordData> {
-  const activeId = await resolveActiveVehicleId(db);
-  const vehicle = activeId === null ? null : getVehicleById(db, activeId);
-  if (!vehicle) {
+  const record = getMaintenanceRecordById(db, recordId);
+  const vehicle = record ? getVehicleById(db, record.vehicleId) : null;
+  if (!vehicle || vehicle.archivedAt !== null) {
     return { vehicle: null, record: null };
   }
-  const record = getMaintenanceRecordById(db, recordId);
-  return { vehicle, record: record && record.vehicleId === vehicle.id ? record : null };
+  return { vehicle, record };
 }
 
 export interface MaintenanceRecordState extends MaintenanceRecordData {
