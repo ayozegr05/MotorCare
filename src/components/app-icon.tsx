@@ -20,6 +20,12 @@ const SOURCES = {
   tires: require('../../assets/images/icons/primary/tires.png'),
   /** Wrench — maintenance navigation and generic maintenance. */
   wrench: require('../../assets/images/icons/primary/wrench.png'),
+  /** Bell — reminders navigation and reminders screen. */
+  bell: require('../../assets/images/icons/primary/bell.png'),
+  /** Eye — "Ver vehículo" menu action. */
+  eye: require('../../assets/images/icons/primary/eye.png'),
+  /** Swap arrows — "Cambiar vehículo" menu action. */
+  swap: require('../../assets/images/icons/primary/swap.png'),
   /** Mechanic — the "Taller" (workshop repair) category. */
   workshop: require('../../assets/images/icons/primary/workshop.png'),
   /** Document — the "Documentación y vencimientos" section title. */
@@ -32,8 +38,10 @@ const SOURCES = {
   itv: require('../../assets/images/icons/primary/itv.png'),
   /** Calendar — next maintenance heading and date inputs. */
   calendar: require('../../assets/images/icons/primary/calendar.png'),
-  /** History / records list. */
-  history: require('../../assets/images/icons/primary/history.png'),
+  /** History / records list — bolder-stroke variant (history-bold.png). */
+  history: require('../../assets/images/icons/primary/history-bold.png'),
+  /** Bulleted list — category index; finer-stroke variant (list-fine.png). */
+  list: require('../../assets/images/icons/primary/list-fine.png'),
   /** Odometer / mileage — bolder-stroke variant (odometer-bold.png). */
   odometer: require('../../assets/images/icons/primary/odometer-bold.png'),
   /** Fuel — bolder-stroke variant of the pump art (fuel-bold.png). */

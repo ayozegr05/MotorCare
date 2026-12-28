@@ -29,6 +29,7 @@ const PRIMARY = [
   'tires.png',
   'wrench.png',
   'history.png',
+  'list.png',
   'odometer.png',
   'fuel.png',
   'edit.png',
@@ -43,6 +44,9 @@ const PRIMARY = [
   'delete.png',
   'backup.png',
   'export.png',
+  'bell.png',
+  'eye.png',
+  'swap.png',
 ];
 
 const ICON_NAMES = [
@@ -52,6 +56,7 @@ const ICON_NAMES = [
   'tires',
   'wrench',
   'history',
+  'list',
   'odometer',
   'fuel',
   'edit',
@@ -67,6 +72,9 @@ const ICON_NAMES = [
   'delete',
   'backup',
   'export',
+  'bell',
+  'eye',
+  'swap',
 ];
 
 /** Path segments (case-insensitive) that never count as production usage. */

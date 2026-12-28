@@ -35,6 +35,12 @@ export interface OilScheduleCardProps {
   variant?: 'rows' | 'featured';
   /** Injected `YYYY-MM-DD` for remaining-day math; defaults to local today. */
   today?: string;
+  /**
+   * i18n key for the km hero target in `featured` variant — defaults to the
+   * neutral `nextAtKm`. The global maintenance mockup wants the explicit
+   * "Próximo cambio a los …" phrasing for the oil-change hero.
+   */
+  nextKmLabelKey?: string;
 }
 
 const CRITERIA = [
@@ -97,6 +103,7 @@ export function OilScheduleCard({
   config,
   variant = 'rows',
   today = localCalendarDate(),
+  nextKmLabelKey = 'maintenance.nextAtKm',
 }: OilScheduleCardProps) {
   const { t } = useTranslation();
 
@@ -134,10 +141,11 @@ export function OilScheduleCard({
   // app never syncs with the car, so a live "km remaining" would be wrong.
   // Date criteria keep a real countdown: days pass whether or not the user
   // updates the odometer.
+  const isLevelHero = hero?.labelKey === 'maintenance.levelCheck';
   const heroTarget =
     hero?.criterion?.status === 'ok'
       ? hero.criterion.targetKm !== undefined
-        ? t('maintenance.nextAtKm', {
+        ? t(isLevelHero ? 'maintenance.nextAtKm' : nextKmLabelKey, {
             value: formatDistance(hero.criterion.targetKm, vehicle.preferredDistanceUnit, language),
           })
         : hero.criterion.targetDate !== undefined
@@ -146,8 +154,6 @@ export function OilScheduleCard({
             })
           : null
       : null;
-
-  const isLevelHero = hero?.labelKey === 'maintenance.levelCheck';
   const intervalLine =
     hero?.interval !== null && hero?.interval !== undefined
       ? hero.unit === 'km'

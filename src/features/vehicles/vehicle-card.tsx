@@ -93,11 +93,10 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.65,
   },
+  // Bare icon — no tinted badge behind it; the card itself is the container.
   iconWrap: {
     width: 56,
     height: 56,
-    borderRadius: Radii.medium,
-    backgroundColor: `${MotorColors.petroleum}14`,
     alignItems: 'center',
     justifyContent: 'center',
   },

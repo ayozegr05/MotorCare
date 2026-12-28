@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, type AppIconName } from '@/components/app-icon';
+import { ChevronIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
 import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
@@ -29,16 +30,25 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
   inspection: 'workshop',
 };
 
-/** Read-only summary card for one maintenance record. */
+/**
+ * Read-only summary card for one maintenance record — icon on a mint badge,
+ * vertical divider, bold title, date/odometer meta and a forward chevron,
+ * per the approved global-maintenance mockup.
+ */
 export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceRecordCardProps) {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
 
-  const details = [
-    formatCalendarDate(record.performedAt, language),
+  const bucket = recordBucket(record);
+  const iconName = BUCKET_ICONS[bucket] ?? 'wrench';
+
+  const dateLabel = formatCalendarDate(record.performedAt, language);
+  const odometerLabel =
     record.odometerKm !== null
       ? formatDistance(record.odometerKm, vehicle.preferredDistanceUnit, language)
-      : null,
+      : null;
+
+  const extras = [
     record.cost !== null ? formatCurrency(record.cost, 'EUR', language) : null,
     record.provider,
     record.oil?.oilType ?? null,
@@ -56,24 +66,46 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      {BUCKET_ICONS[recordBucket(record)] ? (
-        <AppIcon name={BUCKET_ICONS[recordBucket(record)]!} size={36} />
-      ) : (
-        <AppIcon name="wrench" size={36} />
-      )}
+      <View style={styles.iconBadge}>
+        {/* The oil-can art keeps its amber accent inside the mint badge. */}
+        <AppIcon
+          name={iconName}
+          size={30}
+          color={bucket === 'oil' ? MotorColors.warning : MotorColors.petroleum}
+        />
+      </View>
+      <View style={styles.divider} />
       <View style={styles.info}>
         <ThemedText type="default" style={styles.title} numberOfLines={1}>
-          {t(`maintenance.categories.${recordBucket(record)}`)}
+          {t(`maintenance.categories.${bucket}`)}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          {details}
-        </ThemedText>
+        <View style={styles.metaRow}>
+          <AppIcon name="calendar" size={14} color={MotorColors.textSecondary} />
+          <ThemedText type="small" themeColor="textSecondary">
+            {dateLabel}
+          </ThemedText>
+          {odometerLabel ? (
+            <>
+              <View style={styles.metaDivider} />
+              <AppIcon name="odometer" size={14} color={MotorColors.textSecondary} />
+              <ThemedText type="small" themeColor="textSecondary">
+                {odometerLabel}
+              </ThemedText>
+            </>
+          ) : null}
+        </View>
+        {extras ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {extras}
+          </ThemedText>
+        ) : null}
         {record.notes ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
             {record.notes}
           </ThemedText>
         ) : null}
       </View>
+      {onPress ? <ChevronIcon size={20} color={MotorColors.textSecondary} /> : null}
     </Pressable>
   );
 }
@@ -90,6 +122,19 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...Shadows.card,
   },
+  iconBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: Radii.medium,
+    backgroundColor: `${MotorColors.action}1F`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  divider: {
+    alignSelf: 'stretch',
+    width: 1,
+    backgroundColor: MotorColors.border,
+  },
   info: {
     flex: 1,
     gap: Spacing.half,
@@ -97,6 +142,17 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: 700,
     color: MotorColors.text,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  metaDivider: {
+    width: 1,
+    height: 12,
+    backgroundColor: MotorColors.border,
+    marginHorizontal: Spacing.one,
   },
   pressed: {
     opacity: 0.65,

@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
-import { BellIcon } from '@/components/secondary-icons';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { MinTouchTarget, MotorColors, Spacing } from '@/constants/theme';
 
@@ -35,7 +34,7 @@ const ITEMS: NavItem[] = [
     key: 'reminders',
     labelKey: 'nav.reminders',
     onPress: () => router.replace('/reminders'),
-    icon: (color) => <BellIcon size={24} color={color} />,
+    icon: (color) => <AppIcon name="bell" size={24} color={color} />,
   },
 ];
 

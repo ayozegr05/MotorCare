@@ -5,6 +5,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import GarageScreen from '@/app/index';
 import MaintenanceVehiclePickerScreen from '@/app/maintenance';
 import VehicleMaintenanceScreen from '@/app/maintenance/vehicle/[id]';
+import MaintenanceCategoryScreen from '@/app/maintenance/vehicle/[id]/category/[bucket]';
 import type { MaintenanceRecord } from '@/features/maintenance/types';
 import type { Vehicle } from '@/features/vehicles/types';
 import { initTestI18n } from '@/i18n/test-i18n';
@@ -15,6 +16,8 @@ const mockBack = jest.fn();
 const mockSetActive = jest.fn<(id: number, active: boolean) => Promise<boolean>>();
 const mockRefresh = jest.fn();
 
+let mockParams: Record<string, string> = { id: '7' };
+
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   router: {
@@ -22,7 +25,7 @@ jest.mock('expo-router', () => ({
     replace: (...args: unknown[]) => mockReplace(...args),
     back: () => mockBack(),
   },
-  useLocalSearchParams: () => ({ id: '7' }),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: jest.fn(),
 }));
 
@@ -144,6 +147,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  mockParams = { id: '7' };
   mockPush.mockClear();
   mockReplace.mockClear();
   mockBack.mockClear();
@@ -283,17 +287,100 @@ describe('VehicleMaintenanceScreen — contextual history', () => {
   it('opens the chosen vehicle with its records and header', async () => {
     const renderer = await render(createElement(VehicleMaintenanceScreen));
     const texts = allTexts(renderer);
-    expect(texts).toContain('Seat Ibiza');
+    expect(texts.some((s) => s.startsWith('Seat Ibiza ·'))).toBe(true);
     expect(texts).toContain('Mantenimiento');
   });
 
-  it('keeps the five approved category filters plus "Todas"', async () => {
+  it('shows the "Próximo mantenimiento" card with an honest unconfigured state', async () => {
     const renderer = await render(createElement(VehicleMaintenanceScreen));
     const texts = allTexts(renderer);
-    for (const label of ['Todas', 'Aceite', 'Frenos', 'Neumáticos', 'Piezas', 'Taller']) {
+    expect(texts).toContain('Próximo mantenimiento');
+    // config is null in the mock — honest state, no invented targets.
+    expect(texts).toContain('Sin intervalos de aceite configurados.');
+  });
+
+  it('registers an oil change from the featured card footer', async () => {
+    const renderer = await render(createElement(VehicleMaintenanceScreen));
+    const button = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Registrar cambio');
+    expect(button).toBeDefined();
+    await act(async () => {
+      button?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7');
+  });
+
+  it('lists the five maintenance categories with real counts — no chips', async () => {
+    const renderer = await render(createElement(VehicleMaintenanceScreen));
+    const texts = allTexts(renderer);
+    expect(texts).toContain('Categorías de mantenimiento');
+    for (const label of ['Aceite', 'Frenos', 'Neumáticos', 'Piezas', 'Taller']) {
       expect(texts).toContain(label);
     }
+    // Empty categories show "Sin registros"; oil shows its latest record meta.
+    expect(texts.filter((s) => s === 'Sin registros').length).toBe(4);
+    expect(texts).toContain('Último cambio:');
+    expect(texts.some((s) => s.includes('160.180'))).toBe(true);
+    // Chips are gone: no "Todas", no "Inspección".
+    expect(texts).not.toContain('Todas');
     expect(texts).not.toContain('Inspección');
+  });
+
+  it('opens the oil category screen from its row', async () => {
+    const renderer = await render(createElement(VehicleMaintenanceScreen));
+    const row = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Aceite');
+    expect(row).toBeDefined();
+    await act(async () => {
+      row?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/vehicle/7/category/oil');
+  });
+
+  it('opens the full chronological history from the bottom link', async () => {
+    const renderer = await render(createElement(VehicleMaintenanceScreen));
+    const link = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Ver todo el historial');
+    expect(link).toBeDefined();
+    await act(async () => {
+      link?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/vehicle/7/category/all');
+  });
+
+  it('opens the kebab menu with vehicle actions', async () => {
+    const renderer = await render(createElement(VehicleMaintenanceScreen));
+    const menu = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Menú');
+    expect(menu).toBeDefined();
+    await act(async () => {
+      menu?.props.onPress();
+    });
+    const texts = allTexts(renderer);
+    expect(texts).toEqual(expect.arrayContaining(['Ver vehículo', 'Cambiar vehículo']));
+    expect(texts).not.toContain('Cancelar');
+    const viewVehicle = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Ver vehículo');
+    await act(async () => {
+      viewVehicle?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/vehicle/7');
+    // Each action closes the menu — reopen it for the next option.
+    await act(async () => {
+      menu?.props.onPress();
+    });
+    const changeVehicle = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Cambiar vehículo');
+    await act(async () => {
+      changeVehicle?.props.onPress();
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/maintenance');
   });
 
   it('creates new records scoped to the contextual vehicle', async () => {
@@ -304,6 +391,77 @@ describe('VehicleMaintenanceScreen — contextual history', () => {
     expect(fab).toBeDefined();
     await act(async () => {
       fab?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7');
+  });
+});
+
+describe('MaintenanceCategoryScreen — per-category history', () => {
+  function recordCards(renderer: ReactTestRenderer) {
+    return renderer.root.findAll((n) => n.props?.record && n.props?.vehicle);
+  }
+
+  it('lists only oil records under Aceite', async () => {
+    mockParams = { id: '7', bucket: 'oil' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const texts = allTexts(renderer);
+    expect(texts).toContain('Aceite');
+    expect(texts).toContain('Seat Ibiza');
+    expect(recordCards(renderer)).toHaveLength(1);
+    expect(texts).not.toContain('Sin registros en esta categoría.');
+  });
+
+  it('shows an honest empty state for a category without records', async () => {
+    mockParams = { id: '7', bucket: 'brakes' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const texts = allTexts(renderer);
+    expect(texts).toContain('Frenos');
+    expect(recordCards(renderer)).toHaveLength(0);
+    expect(texts).toContain('Sin registros en esta categoría.');
+  });
+
+  it('keeps workshop separate from parts via atWorkshop', async () => {
+    const workshopRecord: MaintenanceRecord = {
+      ...oilRecord,
+      id: 9,
+      category: 'parts',
+      atWorkshop: true,
+      oil: null,
+    };
+    mockMaintenanceState = {
+      vehicle: seat,
+      records: [oilRecord, workshopRecord],
+      loading: false,
+      error: false,
+    };
+    mockParams = { id: '7', bucket: 'workshop' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const cards = recordCards(renderer);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].props.record.id).toBe(9);
+
+    mockParams = { id: '7', bucket: 'parts' };
+    const partsRenderer = await render(createElement(MaintenanceCategoryScreen));
+    expect(recordCards(partsRenderer)).toHaveLength(0);
+  });
+
+  it('renders the full history for bucket "all"', async () => {
+    mockParams = { id: '7', bucket: 'all' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const texts = allTexts(renderer);
+    expect(texts).toContain('Historial de mantenimiento');
+    expect(recordCards(renderer)).toHaveLength(1);
+  });
+
+  it('registers a new record scoped to the vehicle from the CTA', async () => {
+    mockParams = { id: '7', bucket: 'oil' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const cta = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Registrar mantenimiento');
+    expect(cta).toBeDefined();
+    await act(async () => {
+      cta?.props.onPress();
     });
     expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7');
   });

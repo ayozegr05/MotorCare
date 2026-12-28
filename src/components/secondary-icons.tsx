@@ -85,38 +85,6 @@ export function ArchiveIcon({ size = 20, color = MotorColors.textSecondary }: Se
   );
 }
 
-/** Bell — reminders / notifications rows. */
-export function BellIcon({ size = 20, color = MotorColors.textSecondary }: SecondaryGlyphProps) {
-  const line = Math.max(1.5, Math.round(size / 11));
-  return (
-    <View
-      style={{
-        width: Math.round(size * 0.82),
-        height: Math.round(size * 0.78),
-        borderWidth: line,
-        borderColor: color,
-        borderTopLeftRadius: Math.round(size * 0.4),
-        borderTopRightRadius: Math.round(size * 0.4),
-        borderBottomLeftRadius: Math.round(size * 0.1),
-        borderBottomRightRadius: Math.round(size * 0.1),
-        alignSelf: 'center',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-      }}
-    >
-      <View
-        style={{
-          width: Math.round(size * 0.2),
-          height: Math.round(size * 0.12),
-          borderRadius: Math.round(size * 0.06),
-          backgroundColor: color,
-          marginBottom: -Math.round(size * 0.24),
-        }}
-      />
-    </View>
-  );
-}
-
 /** Chevron — forwards affordance in tappable rows. */
 export function ChevronIcon({ size = 20, color = MotorColors.textSecondary }: SecondaryGlyphProps) {
   const side = Math.round(size * 0.42);

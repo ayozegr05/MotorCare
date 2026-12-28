@@ -13,7 +13,7 @@ invented.
 | primary/oil.png | pending owner confirmation | TBD | TBD |
 | primary/brakes.png | pending owner confirmation | TBD | TBD |
 | primary/oil-filter.png | pending owner confirmation | TBD | TBD |
-| primary/wrench.png | pending owner confirmation | TBD | TBD |
+| primary/wrench.png | provided by the project owner | TBD | TBD |
 | primary/tires.png | pending owner confirmation | TBD | TBD |
 | primary/edit.png | pending owner confirmation | TBD | TBD |
 | primary/settings.png | pending owner confirmation | TBD | TBD |
@@ -29,3 +29,9 @@ invented.
 | primary/export.png | pending owner confirmation | TBD | TBD |
 | primary/fuel-bold.png | derived from primary/fuel.png (alpha dilated ~5px) | TBD | TBD |
 | primary/odometer-bold.png | derived from primary/odometer.png (alpha dilated ~5px) | TBD | TBD |
+| primary/history-bold.png | derived from primary/history.png (alpha dilated ~3px) | TBD | TBD |
+| primary/list.png | provided by the project owner | TBD | TBD |
+| primary/list-fine.png | derived from primary/list.png (alpha eroded ~6px dots / ~18px bars) | TBD | TBD |
+| primary/bell.png | provided by the project owner | TBD | TBD |
+| primary/eye.png | provided by the project owner | TBD | TBD |
+| primary/swap.png | provided by the project owner | TBD | TBD |

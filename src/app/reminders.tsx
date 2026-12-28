@@ -5,8 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomNavBar } from '@/components/bottom-nav-bar';
 import { ComingSoonTag } from '@/components/coming-soon';
+import { AppIcon } from '@/components/app-icon';
 import { ScreenHeader } from '@/components/screen-header';
-import { BellIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MotorColors, Spacing } from '@/constants/theme';
@@ -25,12 +25,12 @@ export default function RemindersScreen() {
         <ScreenHeader
           title={t('settings.reminders')}
           onBack={() => router.replace('/')}
-          leading={<BellIcon size={32} color={MotorColors.onPetroleum} />}
+          leading={<AppIcon name="bell" size={32} color={MotorColors.onPetroleum} />}
         />
         <View style={styles.content}>
           <ThemedView style={styles.centered}>
             <View style={styles.emptyIconWrap}>
-              <BellIcon size={52} />
+              <AppIcon name="bell" size={52} color={MotorColors.textSecondary} />
             </View>
             <ComingSoonTag />
             <ThemedText type="small" themeColor="textSecondary" style={styles.centeredText}>

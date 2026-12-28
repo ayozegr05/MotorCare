@@ -49,7 +49,11 @@ export default function MaintenanceVehiclePickerScreen() {
       {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-        <ScreenHeader title={t('maintenance.selectVehicle')} onBack={() => router.replace('/')} />
+        <ScreenHeader
+          title={t('maintenance.selectVehicle')}
+          onBack={() => router.replace('/')}
+          variant="compact"
+        />
         <View style={styles.content}>
           {loading ? (
             <ThemedView style={styles.centered}>

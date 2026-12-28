@@ -9,15 +9,21 @@ export interface ScreenHeaderProps {
   title: string;
   onBack: () => void;
   /**
-   * `compact` renders the back chevron and the title on one line — used by
-   * the create/edit form headers, which carry no subtitle, leading visual or
-   * actions. The default keeps the two-row composition (actions row + title
-   * row) that detail headers rely on.
+   * `compact` renders the back chevron and the title on one line — the
+   * approved pattern for form headers and the global maintenance screen. It
+   * also accepts `subtitle` (a second line at the band's left edge) and
+   * `actions` (right-aligned, same row). The default keeps the two-row
+   * composition (actions row + title row) that detail headers rely on.
    */
   variant?: 'compact';
   /** Secondary line under the title (e.g. type · year · engine · fuel). */
   subtitle?: string;
-  /** Right-aligned content on the subtitle line (e.g. the odometer). */
+  /** Compact variant only — visual before the subtitle (e.g. an icon). */
+  subtitleLeading?: ReactNode;
+  /**
+   * Compact: inline content right after the subtitle text (e.g. an icon +
+   * value pair). Default variant: right-aligned content on the subtitle row.
+   */
   subtitleTrailing?: ReactNode;
   /** Visual rendered before the title block (e.g. the vehicle icon). */
   leading?: ReactNode;
@@ -37,6 +43,7 @@ export interface ScreenHeaderProps {
 export function ScreenHeader({
   title,
   subtitle,
+  subtitleLeading,
   subtitleTrailing,
   onBack,
   leading,
@@ -48,12 +55,27 @@ export function ScreenHeader({
   if (variant === 'compact') {
     return (
       <View style={[styles.band, styles.bandCompact]}>
+        {/* Row 1: chevron + title + actions on one line. */}
         <View style={styles.compactRow}>
           <BackButton onPress={onBack} />
-          <ThemedText type="smallBold" style={styles.title} numberOfLines={2}>
-            {title}
-          </ThemedText>
+          {leading}
+          <View style={styles.compactTexts}>
+            <ThemedText type="smallBold" style={styles.title} numberOfLines={2}>
+              {title}
+            </ThemedText>
+          </View>
+          {actions ? <View style={styles.actions}>{actions}</View> : null}
         </View>
+        {/* Row 2: subtitle on its own line at the band's left edge. */}
+        {subtitle ? (
+          <View style={styles.compactSubtitle}>
+            {subtitleLeading}
+            <ThemedText type="small" style={styles.subtitle} numberOfLines={2}>
+              {subtitle}
+            </ThemedText>
+            {subtitleTrailing}
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -100,12 +122,23 @@ const styles = StyleSheet.create({
     // Symmetric padding keeps the 44dp chevron + title optically centered.
     // Specific longhands are required — paddingVertical would lose to band's
     // paddingTop/paddingBottom regardless of style order.
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.two,
+    paddingTop: Spacing.one,
+    paddingBottom: Spacing.one,
   },
   compactRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  compactTexts: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  compactSubtitle: {
+    // Left band edge — the subtitle sits under the chevron, giving it the
+    // full row width. The band's own 4dp gap supplies the row spacing.
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
   },
   topRow: {
     flexDirection: 'row',
