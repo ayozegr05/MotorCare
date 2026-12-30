@@ -5,12 +5,12 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { DateField, isIsoDateShape, isoToLocalDate, localDateToIso } from '@/components/date-field';
 import { initTestI18n } from '@/i18n/test-i18n';
 
-// The native picker is replaced by a probe component that exposes the props
-// the field passed in, so tests can drive set/dismiss events directly.
+// The calendar picker is replaced by a probe component that exposes the props
+// the field passed in, so tests can drive select/cancel events directly.
 const mockPickerSpy = jest.fn();
-jest.mock('@react-native-community/datetimepicker', () => ({
+jest.mock('@/components/calendar-picker', () => ({
   __esModule: true,
-  default: (props: unknown) => {
+  CalendarPicker: (props: unknown) => {
     mockPickerSpy(props);
     return null;
   },
@@ -74,7 +74,7 @@ describe('DateField', () => {
     expect(texts).not.toContain('2025-12-20');
   });
 
-  it('opens the native picker on press and returns YYYY-MM-DD on set', async () => {
+  it('opens the calendar on press and returns YYYY-MM-DD on select', async () => {
     const { renderer, onChange } = await render('');
     const selector = pressableByLabel(renderer, 'Abrir calendario');
     await act(async () => {
@@ -82,28 +82,28 @@ describe('DateField', () => {
     });
     expect(mockPickerSpy).toHaveBeenCalled();
     const props = mockPickerSpy.mock.calls.at(-1)?.[0] as {
-      mode: string;
-      onChange: (event: unknown, date?: Date) => void;
+      visible: boolean;
+      onSelect: (isoDate: string) => void;
     };
-    expect(props.mode).toBe('date');
+    expect(props.visible).toBe(true);
 
     await act(async () => {
-      props.onChange({ type: 'set' }, new Date(2025, 11, 20));
+      props.onSelect('2025-12-20');
     });
     expect(onChange).toHaveBeenCalledWith('2025-12-20');
   });
 
-  it('keeps the previous value when the picker is cancelled', async () => {
+  it('keeps the previous value when the calendar is cancelled', async () => {
     const { renderer, onChange } = await render('2025-12-20');
     const selector = pressableByLabel(renderer, 'Abrir calendario');
     await act(async () => {
       selector?.props.onPress();
     });
     const props = mockPickerSpy.mock.calls.at(-1)?.[0] as {
-      onChange: (event: unknown, date?: Date) => void;
+      onCancel: () => void;
     };
     await act(async () => {
-      props.onChange({ type: 'dismissed' });
+      props.onCancel();
     });
     expect(onChange).not.toHaveBeenCalled();
   });

@@ -1,17 +1,23 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/components/app-icon';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
 import { MaxContentWidth, MinTouchTarget, MotorColors, Radii, Spacing } from '@/constants/theme';
 import { MaintenanceForm } from '@/features/maintenance/maintenance-form';
+import type { MaintenanceCategory } from '@/features/maintenance/types';
 import { getOilMaintenanceConfig } from '@/features/maintenance/oil-intervals';
 import { createMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
+import { formatDistance } from '@/features/vehicles/units';
+import type { AppLanguage } from '@/i18n';
 import { getDatabase } from '@/db/database';
 
 function recommendedOilType(vehicleId: number): string {
@@ -23,11 +29,46 @@ function recommendedOilType(vehicleId: number): string {
   }
 }
 
+const LOCKABLE_CATEGORIES = ['oil', 'brakes', 'tires', 'parts'] as const;
+
 export default function NewMaintenanceScreen() {
-  const { t } = useTranslation();
-  const { vehicleId } = useLocalSearchParams<{ vehicleId?: string }>();
+  const { t, i18n } = useTranslation();
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
+  const { vehicleId, category } = useLocalSearchParams<{
+    vehicleId?: string;
+    category?: string;
+  }>();
   const { vehicle, loading, error, refresh } = useMaintenanceRecords(
     vehicleId ? Number(vehicleId) : undefined,
+  );
+  // Category-scoped entries (e.g. "Registrar cambio" from Aceite) lock the
+  // chips away; generic flows keep the selector.
+  const lockedCategory = LOCKABLE_CATEGORIES.includes(
+    category as (typeof LOCKABLE_CATEGORIES)[number],
+  )
+    ? (category as MaintenanceCategory)
+    : undefined;
+
+  // Any exit (header arrow, Cancelar, hardware back) with unsaved changes
+  // asks first — same discard dialog as the record detail screen.
+  const [formDirty, setFormDirty] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const requestExit = useCallback(() => {
+    if (formDirty) {
+      setDiscarding(true);
+    } else {
+      router.back();
+    }
+  }, [formDirty]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        requestExit();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [requestExit]),
   );
 
   return (
@@ -37,8 +78,19 @@ export default function NewMaintenanceScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
           title={t('maintenance.newTitle')}
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
-          onBack={router.back}
+          variant="compact"
+          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitleTrailing={
+            vehicle ? (
+              <>
+                <AppIcon name="odometer" size={18} color={`${MotorColors.onPetroleum}CC`} />
+                <ThemedText type="small" style={styles.subtitleKm} numberOfLines={1}>
+                  {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+                </ThemedText>
+              </>
+            ) : undefined
+          }
+          onBack={requestExit}
         />
         {loading ? (
           <ThemedView style={styles.centered}>
@@ -90,14 +142,32 @@ export default function NewMaintenanceScreen() {
             distanceUnit={vehicle.preferredDistanceUnit}
             // The vehicle's recommended oil type pre-fills the record field;
             // a config read failure just leaves the field empty.
-            initial={{ oilType: recommendedOilType(vehicle.id) }}
+            initial={{
+              ...(lockedCategory ? { category: lockedCategory } : {}),
+              oilType: recommendedOilType(vehicle.id),
+            }}
+            categoryLocked={lockedCategory !== undefined}
             submitLabel={t('common.save')}
+            onCancel={requestExit}
+            onDirtyChange={setFormDirty}
             onSubmit={(data) => {
               createMaintenanceRecord(getDatabase(), data);
               router.back();
             }}
           />
         )}
+        <ConfirmDialog
+          visible={discarding}
+          title={t('maintenance.discardTitle')}
+          message={t('maintenance.discardMessage')}
+          confirmLabel={t('maintenance.discard')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => {
+            setDiscarding(false);
+            router.back();
+          }}
+          onCancel={() => setDiscarding(false)}
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -138,6 +208,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.65,
+  },
+  subtitleKm: {
+    color: `${MotorColors.onPetroleum}CC`,
   },
   emptyIconWrap: {
     width: 96,

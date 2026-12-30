@@ -10,6 +10,7 @@ import type { MaintenanceRecord } from '@/features/maintenance/types';
 import { formatDistance } from '@/features/vehicles/units';
 import type { Vehicle } from '@/features/vehicles/types';
 import type { AppLanguage } from '@/i18n';
+import { useCurrency } from '@/lib/currency';
 import { formatCalendarDate, formatCurrency, formatLiters } from '@/lib/format';
 
 export interface MaintenanceRecordCardProps {
@@ -38,6 +39,7 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
 export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceRecordCardProps) {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
+  const currency = useCurrency();
 
   const bucket = recordBucket(record);
   const iconName = BUCKET_ICONS[bucket] ?? 'wrench';
@@ -49,7 +51,7 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
       : null;
 
   const extras = [
-    record.cost !== null ? formatCurrency(record.cost, 'EUR', language) : null,
+    record.cost !== null ? formatCurrency(record.cost, currency, language) : null,
     record.provider,
     record.oil?.oilType ?? null,
     record.oil?.liters !== null && record.oil?.liters !== undefined

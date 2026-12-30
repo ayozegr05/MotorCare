@@ -4,18 +4,32 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon, type AppIconName } from '@/components/app-icon';
+import { BottomNavBar } from '@/components/bottom-nav-bar';
 import { ScreenHeader } from '@/components/screen-header';
+import { PlusIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VehicleIcon } from '@/components/vehicle-icon';
-import { MaxContentWidth, MinTouchTarget, MotorColors, Radii, Spacing } from '@/constants/theme';
+import {
+  MaxContentWidth,
+  MinTouchTarget,
+  MotorColors,
+  Radii,
+  Shadows,
+  Spacing,
+} from '@/constants/theme';
 import { MaintenanceRecordCard } from '@/features/maintenance/maintenance-record-card';
+import { OilHistoryCard, OilVehicleCard } from '@/features/maintenance/oil-category-cards';
+import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
   filterRecordsByCategory,
   MAINTENANCE_FILTERS,
   type RecordBucket,
 } from '@/features/maintenance/record-filter';
-import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
+import { useMaintenanceRecords, useOilMaintenance } from '@/features/maintenance/use-maintenance';
+import type { AppLanguage } from '@/i18n';
+import { formatDistance } from '@/features/vehicles/units';
+import { localCalendarDate } from '@/lib/format';
 
 /**
  * Route bucket for this screen: one of the five category buckets or `all`
@@ -48,8 +62,27 @@ export default function MaintenanceCategoryScreen() {
     id: string;
     bucket?: string;
   }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
   const { vehicle, records, loading, error, refresh } = useMaintenanceRecords(Number(id));
+  const {
+    config,
+    lastOilRecord,
+    loading: oilLoading,
+    error: oilError,
+    refresh: refreshOil,
+  } = useOilMaintenance(vehicle?.id ?? 0);
+
+  const today = localCalendarDate();
+  const schedule = vehicle
+    ? computeOilSchedule({
+        vehicle,
+        config,
+        lastOilRecord,
+        currentOdometerKm: vehicle.odometerKm,
+        today,
+      })
+    : null;
 
   const bucket = parseBucket(bucketParam);
   const visibleRecords = bucket === 'all' ? records : filterRecordsByCategory(records, bucket);
@@ -64,8 +97,17 @@ export default function MaintenanceCategoryScreen() {
         <ScreenHeader
           title={title}
           variant="compact"
-          leading={<AppIcon name={iconName} size={26} color={MotorColors.onPetroleum} />}
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
+          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitleTrailing={
+            vehicle ? (
+              <>
+                <AppIcon name="odometer" size={18} color={`${MotorColors.onPetroleum}CC`} />
+                <ThemedText type="small" style={styles.subtitleKm} numberOfLines={1}>
+                  {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+                </ThemedText>
+              </>
+            ) : undefined
+          }
           onBack={router.back}
         />
         <View style={styles.content}>
@@ -119,18 +161,52 @@ export default function MaintenanceCategoryScreen() {
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
             >
-              <Pressable
-                onPress={() => router.push(`/maintenance/new?vehicleId=${vehicle.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={t('maintenance.addRecord')}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              >
-                <ThemedText type="smallBold" style={styles.primaryButtonText}>
-                  {t('maintenance.addRecord')}
-                </ThemedText>
-              </Pressable>
+              {bucket === 'oil' ? (
+                <>
+                  <OilVehicleCard
+                    vehicle={vehicle}
+                    config={config}
+                    schedule={schedule}
+                    loading={oilLoading}
+                    error={oilError}
+                    onRetry={refreshOil}
+                    language={language}
+                    onRegisterChange={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=oil`)
+                    }
+                  />
+                  <OilHistoryCard
+                    records={visibleRecords}
+                    vehicle={vehicle}
+                    language={language}
+                    onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                  />
+                </>
+              ) : null}
+              {bucket !== 'oil' ? (
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/maintenance/new',
+                      params: {
+                        vehicleId: vehicle.id,
+                        ...(bucket !== 'all'
+                          ? { category: bucket === 'workshop' ? 'parts' : bucket }
+                          : {}),
+                      },
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={t('maintenance.addRecord')}
+                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+                >
+                  <ThemedText type="smallBold" style={styles.primaryButtonText}>
+                    {t('maintenance.addRecord')}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
 
-              {visibleRecords.length === 0 ? (
+              {bucket !== 'oil' && visibleRecords.length === 0 ? (
                 <View style={styles.empty}>
                   <View style={styles.emptyIconWrap}>
                     <AppIcon name={iconName} size={52} />
@@ -139,7 +215,7 @@ export default function MaintenanceCategoryScreen() {
                     {t('maintenance.noRecordsInCategory')}
                   </ThemedText>
                 </View>
-              ) : (
+              ) : bucket !== 'oil' ? (
                 <View style={styles.records}>
                   {visibleRecords.map((record) => (
                     <MaintenanceRecordCard
@@ -150,10 +226,21 @@ export default function MaintenanceCategoryScreen() {
                     />
                   ))}
                 </View>
-              )}
+              ) : null}
             </ScrollView>
           )}
+          {vehicle !== null && !loading && !error && bucket === 'oil' ? (
+            <Pressable
+              onPress={() => router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=oil`)}
+              accessibilityRole="button"
+              accessibilityLabel={t('maintenance.addRecord')}
+              style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+            >
+              <PlusIcon size={28} />
+            </Pressable>
+          ) : null}
         </View>
+        <BottomNavBar active="maintenance" />
       </SafeAreaView>
     </ThemedView>
   );
@@ -200,6 +287,23 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.65,
+  },
+  subtitleKm: {
+    color: `${MotorColors.onPetroleum}CC`,
+  },
+  fab: {
+    position: 'absolute',
+    right: Spacing.four,
+    bottom: Spacing.four,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: MotorColors.action,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadows.card,
+    shadowOpacity: 0.2,
+    elevation: 4,
   },
   list: {
     gap: Spacing.three,

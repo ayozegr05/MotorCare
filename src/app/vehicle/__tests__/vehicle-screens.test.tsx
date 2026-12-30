@@ -426,7 +426,7 @@ describe('EditVehicleScreen', () => {
     const renderer = await render(createElement(EditVehicleScreen));
     const inputs = textInputs(renderer);
     const values = inputs.map((i) => i.props.value);
-    expect(values).toContain('15000');
+    expect(values).toContain('15.000'); // grouped on blur, es locale
     expect(values).toContain('365'); // 365 días → shown as days (not whole months)
     expect(values).toContain('3'); // 90 días → 3 meses
     expect(values).not.toContain('5000'); // level-check km is no longer offered

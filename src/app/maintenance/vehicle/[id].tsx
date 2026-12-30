@@ -166,7 +166,9 @@ export default function VehicleMaintenanceScreen() {
                 nextKmLabelKey="maintenance.nextChangeAtKm"
                 footer={
                   <Pressable
-                    onPress={() => router.push(`/maintenance/new?vehicleId=${vehicle.id}`)}
+                    onPress={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=oil`)
+                    }
                     accessibilityRole="button"
                     accessibilityLabel={t('maintenance.registerChange')}
                     style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}

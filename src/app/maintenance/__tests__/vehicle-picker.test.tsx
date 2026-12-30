@@ -18,6 +18,10 @@ const mockRefresh = jest.fn();
 
 let mockParams: Record<string, string> = { id: '7' };
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
   router: {
@@ -126,14 +130,24 @@ let mockMaintenanceState: MaintenanceState = {
   error: false,
 };
 
+let mockOilState = {
+  config: null as {
+    oilType: string | null;
+    oilChangeKm: number | null;
+    oilChangeDays: number | null;
+    levelCheckKm: number | null;
+    levelCheckDays: number | null;
+  } | null,
+  lastOilRecord: null as MaintenanceRecord | null,
+};
+
 jest.mock('@/features/maintenance/use-maintenance', () => ({
   useMaintenanceRecords: () => ({
     ...mockMaintenanceState,
     refresh: mockRefresh,
   }),
   useOilMaintenance: () => ({
-    config: null,
-    lastOilRecord: null,
+    ...mockOilState,
     loading: false,
     error: false,
     refresh: jest.fn(),
@@ -161,6 +175,7 @@ beforeEach(() => {
     actionError: false,
   };
   mockMaintenanceState = { vehicle: seat, records: [oilRecord], loading: false, error: false };
+  mockOilState = { config: null, lastOilRecord: null };
 });
 
 async function render(element: React.ReactElement) {
@@ -308,7 +323,7 @@ describe('VehicleMaintenanceScreen — contextual history', () => {
     await act(async () => {
       button?.props.onPress();
     });
-    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7');
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7&category=oil');
   });
 
   it('lists the five maintenance categories with real counts — no chips', async () => {
@@ -406,9 +421,55 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     const renderer = await render(createElement(MaintenanceCategoryScreen));
     const texts = allTexts(renderer);
     expect(texts).toContain('Aceite');
-    expect(texts).toContain('Seat Ibiza');
+    expect(texts.some((s) => s.startsWith('Seat Ibiza ·'))).toBe(true);
     expect(recordCards(renderer)).toHaveLength(1);
     expect(texts).not.toContain('Sin registros en esta categoría.');
+  });
+
+  it('renders the oil vehicle card and oil history like the category mockup', async () => {
+    mockParams = { id: '7', bucket: 'oil' };
+    mockOilState = {
+      config: {
+        oilType: '10W40',
+        oilChangeKm: 10000,
+        oilChangeDays: null,
+        levelCheckKm: null,
+        levelCheckDays: null,
+      },
+      lastOilRecord: oilRecord,
+    };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const texts = allTexts(renderer);
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        'Aceite del vehículo',
+        'Tipo de aceite',
+        '10W40',
+        'Intervalo de cambio',
+        'Cada 10.000 km',
+        'Próximo cambio a los 170.180 km',
+        'Historial de aceite',
+        '✓ Filtro incluido',
+      ]),
+    );
+    const register = renderer.root
+      .findAll((n) => n.props?.accessibilityRole === 'button')
+      .find((n) => n.props?.accessibilityLabel === 'Registrar cambio');
+    expect(register).toBeDefined();
+    await act(async () => {
+      register?.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7&category=oil');
+  });
+
+  it('opens the record detail from an oil history row', async () => {
+    mockParams = { id: '7', bucket: 'oil' };
+    const renderer = await render(createElement(MaintenanceCategoryScreen));
+    const row = recordCards(renderer)[0];
+    await act(async () => {
+      row.props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/3');
   });
 
   it('shows an honest empty state for a category without records', async () => {
@@ -463,6 +524,6 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     await act(async () => {
       cta?.props.onPress();
     });
-    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7');
+    expect(mockPush).toHaveBeenCalledWith('/maintenance/new?vehicleId=7&category=oil');
   });
 });

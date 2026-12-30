@@ -1,8 +1,11 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppIcon } from '@/components/app-icon';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -12,11 +15,36 @@ import { MaintenanceForm } from '@/features/maintenance/maintenance-form';
 import { updateMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
 import { maintenanceRecordToFormValues } from '@/features/maintenance/validation';
+import { formatDistance } from '@/features/vehicles/units';
+import type { AppLanguage } from '@/i18n';
 
 export default function EditMaintenanceScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
   const { id } = useLocalSearchParams<{ id: string }>();
   const { vehicle, record, loading, error, refresh } = useMaintenanceRecord(Number(id));
+
+  // Any exit (header arrow, Cancelar, hardware back) with unsaved changes
+  // asks first — same discard dialog as the record detail screen.
+  const [formDirty, setFormDirty] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const requestExit = useCallback(() => {
+    if (formDirty) {
+      setDiscarding(true);
+    } else {
+      router.back();
+    }
+  }, [formDirty]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        requestExit();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [requestExit]),
+  );
 
   return (
     <ThemedView style={styles.container}>
@@ -25,8 +53,19 @@ export default function EditMaintenanceScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
           title={t('maintenance.editTitle')}
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
-          onBack={router.back}
+          variant="compact"
+          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitleTrailing={
+            vehicle ? (
+              <>
+                <AppIcon name="odometer" size={18} color={`${MotorColors.onPetroleum}CC`} />
+                <ThemedText type="small" style={styles.subtitleKm} numberOfLines={1}>
+                  {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+                </ThemedText>
+              </>
+            ) : undefined
+          }
+          onBack={requestExit}
         />
         {loading ? (
           <ThemedView style={styles.centered}>
@@ -60,8 +99,11 @@ export default function EditMaintenanceScreen() {
             vehicleId={vehicle.id}
             distanceUnit={vehicle.preferredDistanceUnit}
             initial={maintenanceRecordToFormValues(record, vehicle.preferredDistanceUnit)}
+            categoryLocked
             canonicalOdometerKm={record.odometerKm}
             submitLabel={t('common.save')}
+            onCancel={requestExit}
+            onDirtyChange={setFormDirty}
             onSubmit={(data) => {
               const { vehicleId: _vehicleId, ...fields } = data;
               updateMaintenanceRecord(getDatabase(), record.id, fields);
@@ -69,6 +111,18 @@ export default function EditMaintenanceScreen() {
             }}
           />
         )}
+        <ConfirmDialog
+          visible={discarding}
+          title={t('maintenance.discardTitle')}
+          message={t('maintenance.discardMessage')}
+          confirmLabel={t('maintenance.discard')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => {
+            setDiscarding(false);
+            router.back();
+          }}
+          onCancel={() => setDiscarding(false)}
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -109,5 +163,8 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.65,
+  },
+  subtitleKm: {
+    color: `${MotorColors.onPetroleum}CC`,
   },
 });

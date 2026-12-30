@@ -24,7 +24,8 @@ import {
   type FuelType,
   type NewVehicle,
 } from '@/features/vehicles/types';
-import { convertOdometerText } from '@/features/vehicles/units';
+import { convertOdometerText, groupOdometerInput } from '@/features/vehicles/units';
+import type { AppLanguage } from '@/i18n';
 import {
   submitVehicleForm,
   type VehicleField,
@@ -73,11 +74,13 @@ export function VehicleForm({
   children,
   footer,
 }: VehicleFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
   const [values, setValues] = useState<VehicleFormValues>({ ...DEFAULTS, ...initial });
   const [errors, setErrors] = useState<Partial<Record<VehicleField, string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [odometerEdited, setOdometerEdited] = useState(false);
+  const [odometerFocused, setOdometerFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [usedMakeModels, setUsedMakeModels] = useState<UsedMakeModel[]>([]);
 
@@ -273,14 +276,16 @@ export function VehicleForm({
               : t('vehicles.vehicleKilometres')
           }
           icon={<AppIcon name="odometer" size={28} />}
-          value={values.odometer}
+          value={odometerFocused ? values.odometer : groupOdometerInput(values.odometer, language)}
           onChangeText={(v) => {
-            set('odometer', v);
+            set('odometer', v.replace(/\D/g, ''));
             setOdometerEdited(true);
           }}
           keyboardType="decimal-pad"
           selectTextOnFocus
           error={errorFor('odometer')}
+          onFocus={() => setOdometerFocused(true)}
+          onBlur={() => setOdometerFocused(false)}
         />
       </View>
 

@@ -58,6 +58,10 @@ export interface FormFieldProps {
   keyboardType?: KeyboardTypeOptions;
   /** Selects the current text on focus so typing replaces a prefilled value. */
   selectTextOnFocus?: boolean;
+  /** Mint input fill — the record-form visual language (matches in-place edit). */
+  variant?: 'mint';
+  /** Unit rendered inside the box after a vertical divider (km, L, €…). */
+  unit?: string;
   multiline?: boolean;
   maxLength?: number;
   /**
@@ -65,6 +69,9 @@ export interface FormFieldProps {
    * a hint — the field stays free text and never auto-fills by itself.
    */
   suggestions?: string[];
+  /** Extra focus/blur hooks (e.g. reformat display text on blur). */
+  onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 export function FormField({
@@ -78,9 +85,13 @@ export function FormField({
   placeholder,
   keyboardType,
   selectTextOnFocus,
+  variant,
+  unit,
   multiline,
   maxLength,
   suggestions,
+  onFocus,
+  onBlur,
 }: FormFieldProps) {
   const [focused, setFocused] = useState(false);
   const matches = focused && !multiline ? filterSuggestions(suggestions ?? [], value) : [];
@@ -96,26 +107,68 @@ export function FormField({
           {labelAccessory ? <View style={styles.labelAccessory}>{labelAccessory}</View> : null}
         </View>
       )}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={MotorColors.textSecondary}
-        keyboardType={keyboardType}
-        selectTextOnFocus={selectTextOnFocus}
-        multiline={multiline}
-        maxLength={maxLength}
-        accessibilityLabel={label}
-        onFocus={() => setFocused(true)}
-        // Delayed blur: a tap on a suggestion must reach the Pressable before
-        // the list unmounts (Android fires blur first).
-        onBlur={() => setTimeout(() => setFocused(false), 150)}
-        style={[
-          styles.input,
-          { borderColor: error ? MotorColors.error : MotorColors.border },
-          multiline && styles.multiline,
-        ]}
-      />
+      {unit ? (
+        <View
+          style={[
+            styles.input,
+            styles.inputWithUnit,
+            { borderColor: error ? MotorColors.error : MotorColors.border },
+            variant === 'mint' && styles.inputMint,
+          ]}
+        >
+          <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={MotorColors.textSecondary}
+            keyboardType={keyboardType}
+            selectTextOnFocus={selectTextOnFocus}
+            maxLength={maxLength}
+            accessibilityLabel={label}
+            onFocus={() => {
+              setFocused(true);
+              onFocus?.();
+            }}
+            onBlur={() => {
+              setTimeout(() => setFocused(false), 150);
+              onBlur?.();
+            }}
+            style={styles.inputField}
+          />
+          <View style={styles.unitDivider} />
+          <ThemedText type="default" style={styles.unitSuffix}>
+            {unit}
+          </ThemedText>
+        </View>
+      ) : (
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={MotorColors.textSecondary}
+          keyboardType={keyboardType}
+          selectTextOnFocus={selectTextOnFocus}
+          multiline={multiline}
+          maxLength={maxLength}
+          accessibilityLabel={label}
+          onFocus={() => {
+            setFocused(true);
+            onFocus?.();
+          }}
+          // Delayed blur: a tap on a suggestion must reach the Pressable before
+          // the list unmounts (Android fires blur first).
+          onBlur={() => {
+            setTimeout(() => setFocused(false), 150);
+            onBlur?.();
+          }}
+          style={[
+            styles.input,
+            { borderColor: error ? MotorColors.error : MotorColors.border },
+            variant === 'mint' && styles.inputMint,
+            multiline && styles.multiline,
+          ]}
+        />
+      )}
       {matches.length > 0 ? (
         <View style={styles.suggestionBox}>
           {matches.map((item, index) => (
@@ -166,6 +219,32 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: MotorColors.text,
     backgroundColor: MotorColors.surface,
+  },
+  inputMint: {
+    backgroundColor: `${MotorColors.action}14`,
+  },
+  inputWithUnit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 0,
+  },
+  inputField: {
+    flex: 1,
+    fontSize: 16,
+    color: MotorColors.text,
+    paddingVertical: Spacing.two,
+  },
+  unitDivider: {
+    width: 2,
+    alignSelf: 'stretch',
+    marginVertical: 10,
+    marginHorizontal: Spacing.one,
+    backgroundColor: MotorColors.divider,
+    borderRadius: 1,
+  },
+  unitSuffix: {
+    color: MotorColors.textSecondary,
+    fontWeight: 700,
   },
   multiline: {
     minHeight: 80,

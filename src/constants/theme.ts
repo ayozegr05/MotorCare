@@ -75,6 +75,8 @@ export const MotorColors = {
   petroleum: '#123B4A',
   /** Teal — primary actions, active tab/selection. */
   action: '#0B8F87',
+  /** Darker teal — field icons on light/mint surfaces. */
+  actionDark: '#086B65',
   /** Amber — upcoming maintenance only. */
   warning: '#E5A33D',
   /** Red — overdue, urgent or destructive only. */
@@ -84,6 +86,8 @@ export const MotorColors = {
   text: '#17212B',
   textSecondary: '#66727D',
   border: '#DDE3E7',
+  /** Mid grey — hairline separators that must stay subtle but visible. */
+  divider: '#A1AAB2',
   /** Icons and text placed on the petroleum header. */
   onPetroleum: '#FFFFFF',
 } as const;

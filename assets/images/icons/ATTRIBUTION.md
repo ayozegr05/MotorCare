@@ -16,6 +16,7 @@ invented.
 | primary/wrench.png | provided by the project owner | TBD | TBD |
 | primary/tires.png | pending owner confirmation | TBD | TBD |
 | primary/edit.png | pending owner confirmation | TBD | TBD |
+| primary/edit-bold.png | derived from primary/edit.png (alpha dilated ~4px) | TBD | TBD |
 | primary/settings.png | pending owner confirmation | TBD | TBD |
 | primary/oil-drop.png | pending owner confirmation | TBD | TBD |
 | primary/workshop.png | pending owner confirmation | TBD | TBD |
@@ -25,6 +26,14 @@ invented.
 | primary/itv.png | pending owner confirmation | TBD | TBD |
 | primary/calendar.png | pending owner confirmation | TBD | TBD |
 | primary/delete.png | pending owner confirmation | TBD | TBD |
+| primary/delete-bold.png | derived from primary/delete.png (alpha dilated ~4px) | TBD | TBD |
+| primary/calendar-bold.png | derived from primary/calendar.png (alpha dilated ~4px) | TBD | TBD |
+| primary/oil-drop-bold.png | derived from primary/oil-drop.png (alpha dilated ~4px) | TBD | TBD |
+| primary/oil-bold.png | derived from primary/oil.png (alpha dilated ~4px) | TBD | TBD |
+| primary/coins-bold.png | derived from primary/coins.png (alpha dilated ~4px) | TBD | TBD |
+| primary/workshop-bold.png | derived from primary/workshop.png (alpha dilated ~4px) | TBD | TBD |
+| primary/document-bold.png | derived from primary/document.png (alpha dilated ~4px) | TBD | TBD |
+| primary/oil-filter-bold.png | derived from primary/oil-filter.png (alpha dilated ~4px) | TBD | TBD |
 | primary/backup.png | pending owner confirmation | TBD | TBD |
 | primary/export.png | pending owner confirmation | TBD | TBD |
 | primary/fuel-bold.png | derived from primary/fuel.png (alpha dilated ~5px) | TBD | TBD |

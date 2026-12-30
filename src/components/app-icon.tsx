@@ -10,10 +10,16 @@ import { MotorColors } from '@/constants/theme';
 const SOURCES = {
   /** Oil change / oil maintenance. */
   oil: require('../../assets/images/icons/primary/oil.png'),
+  /** Thicker stroke — detail/record field icons. */
+  oilBold: require('../../assets/images/icons/primary/oil-bold.png'),
   /** Oil drop — the Aceite category tab. */
   oilDrop: require('../../assets/images/icons/primary/oil-drop.png'),
+  /** Thicker stroke — detail/record field icons. */
+  oilDropBold: require('../../assets/images/icons/primary/oil-drop-bold.png'),
   /** Oil filter. */
   oilFilter: require('../../assets/images/icons/primary/oil-filter.png'),
+  /** Thicker stroke — detail/record field icons. */
+  oilFilterBold: require('../../assets/images/icons/primary/oil-filter-bold.png'),
   /** Brakes category. */
   brakes: require('../../assets/images/icons/primary/brakes.png'),
   /** Tires category. */
@@ -28,16 +34,24 @@ const SOURCES = {
   swap: require('../../assets/images/icons/primary/swap.png'),
   /** Mechanic — the "Taller" (workshop repair) category. */
   workshop: require('../../assets/images/icons/primary/workshop.png'),
+  /** Thicker stroke — detail/record field icons. */
+  workshopBold: require('../../assets/images/icons/primary/workshop-bold.png'),
   /** Document — the "Documentación y vencimientos" section title. */
   document: require('../../assets/images/icons/primary/document.png'),
+  /** Thicker stroke — detail/record field icons. */
+  documentBold: require('../../assets/images/icons/primary/document-bold.png'),
   /** Coins — road tax (impuesto de circulación). */
   coins: require('../../assets/images/icons/primary/coins.png'),
+  /** Thicker stroke — detail/record field icons. */
+  coinsBold: require('../../assets/images/icons/primary/coins-bold.png'),
   /** Shield — insurance. */
   shield: require('../../assets/images/icons/primary/shield.png'),
   /** ITV plate — technical inspection row. */
   itv: require('../../assets/images/icons/primary/itv.png'),
   /** Calendar — next maintenance heading and date inputs. */
   calendar: require('../../assets/images/icons/primary/calendar.png'),
+  /** Thicker stroke — detail/record field icons. */
+  calendarBold: require('../../assets/images/icons/primary/calendar-bold.png'),
   /** History / records list — bolder-stroke variant (history-bold.png). */
   history: require('../../assets/images/icons/primary/history-bold.png'),
   /** Bulleted list — category index; finer-stroke variant (list-fine.png). */
@@ -48,8 +62,11 @@ const SOURCES = {
   fuel: require('../../assets/images/icons/primary/fuel-bold.png'),
   /** Pencil — edit vehicle/record actions. */
   edit: require('../../assets/images/icons/primary/edit.png'),
+  /** Bolder-stroke pencil — the record detail "Editar registro" CTA. */
+  editBold: require('../../assets/images/icons/primary/edit-bold.png'),
 
-  delete: require('../../assets/images/icons/primary/delete.png'),
+  /** Bin — bolder-stroke variant (delete-bold.png). */
+  delete: require('../../assets/images/icons/primary/delete-bold.png'),
   /** Folder + cloud + arrow — the "Copia de seguridad" menu action. */
   backup: require('../../assets/images/icons/primary/backup.png'),
   /** Arrow leaving a box — the "Exportar datos" menu action. */

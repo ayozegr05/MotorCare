@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon } from '@/components/app-icon';
 import { FormField } from '@/components/form-field';
+import { groupOdometerInput } from '@/features/vehicles/units';
 import { ThemedText } from '@/components/themed-text';
 import { FontSize, MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
 import type {
@@ -12,6 +14,7 @@ import type {
 } from '@/features/maintenance/oil-intervals';
 import { OIL_VISCOSITIES } from '@/features/maintenance/oil-viscosities';
 import type { DistanceUnit } from '@/features/vehicles/types';
+import type { AppLanguage } from '@/i18n';
 
 /** Common interval presets per vehicle distance unit — tapping fills the field. */
 const KM_CHIPS: Record<DistanceUnit, number[]> = {
@@ -147,6 +150,8 @@ export function OilIntervalsSection({
   onRetry,
 }: OilIntervalsSectionProps) {
   const { t, i18n } = useTranslation();
+  const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
+  const [kmFocused, setKmFocused] = useState(false);
   const formatKm = (v: number | string) => {
     try {
       return new Intl.NumberFormat(i18n.language).format(Number(v));
@@ -209,11 +214,15 @@ export function OilIntervalsSection({
           <View style={styles.fieldBlock}>
             <FormField
               label={t('maintenance.intervalOilChangeKm', { unit: distanceUnitLabel })}
-              value={values.oilChangeKm}
-              onChangeText={(v) => onChange('oilChangeKm', v)}
+              value={
+                kmFocused ? values.oilChangeKm : groupOdometerInput(values.oilChangeKm, language)
+              }
+              onChangeText={(v) => onChange('oilChangeKm', v.replace(/\D/g, ''))}
               keyboardType="decimal-pad"
               selectTextOnFocus
               error={errors.oilChangeKm ?? null}
+              onFocus={() => setKmFocused(true)}
+              onBlur={() => setKmFocused(false)}
             />
             <IntervalChips
               values={KM_CHIPS[distanceUnit]}

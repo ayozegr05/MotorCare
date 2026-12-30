@@ -33,6 +33,7 @@ const PRIMARY = [
   'odometer.png',
   'fuel.png',
   'edit.png',
+  'edit-bold.png',
   'settings.png',
   'oil-drop.png',
   'workshop.png',
@@ -42,6 +43,7 @@ const PRIMARY = [
   'itv.png',
   'calendar.png',
   'delete.png',
+  'delete-bold.png',
   'backup.png',
   'export.png',
   'bell.png',
@@ -51,7 +53,9 @@ const PRIMARY = [
 
 const ICON_NAMES = [
   'oil',
+  'oilBold',
   'oilFilter',
+  'oilFilterBold',
   'brakes',
   'tires',
   'wrench',
@@ -60,15 +64,21 @@ const ICON_NAMES = [
   'odometer',
   'fuel',
   'edit',
+  'editBold',
   'settings',
   'oilDrop',
+  'oilDropBold',
   'gear',
   'workshop',
+  'workshopBold',
   'document',
+  'documentBold',
   'coins',
+  'coinsBold',
   'shield',
   'itv',
   'calendar',
+  'calendarBold',
   'delete',
   'backup',
   'export',
@@ -170,13 +180,17 @@ function appIconNamesIn(file: string): Set<string> {
     visit(expr);
   };
 
+  // AppIcon takes `name`; MintFieldRow forwards `icon` to its inner AppIcon.
+  const iconAttrs: Record<string, string> = { AppIcon: 'name', MintFieldRow: 'icon' };
+
   const visit = (node: ts.Node): void => {
-    if (
-      (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
-      node.tagName.getText(sf) === 'AppIcon'
-    ) {
+    const attr =
+      ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)
+        ? iconAttrs[node.tagName.getText(sf)]
+        : undefined;
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && attr !== undefined) {
       for (const prop of node.attributes.properties) {
-        if (ts.isJsxAttribute(prop) && prop.name.getText(sf) === 'name' && prop.initializer) {
+        if (ts.isJsxAttribute(prop) && prop.name.getText(sf) === attr && prop.initializer) {
           if (ts.isStringLiteral(prop.initializer)) {
             names.add(prop.initializer.text);
           } else if (ts.isJsxExpression(prop.initializer) && prop.initializer.expression) {

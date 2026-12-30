@@ -16,6 +16,10 @@ jest.mock('@react-native-community/datetimepicker', () => ({
   default: () => null,
 }));
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 beforeAll(async () => {
   await initTestI18n('es');
 });

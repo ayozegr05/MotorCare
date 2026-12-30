@@ -1,10 +1,25 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppIcon } from '@/components/app-icon';
+import { AppIcon, type AppIconName } from '@/components/app-icon';
+import {
+  MintFieldRow,
+  MintTextArea,
+  MintValueButton,
+  MintValueInput,
+} from '@/components/mint-field';
+import { CalendarPicker } from '@/components/calendar-picker';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,14 +32,50 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { getDatabase } from '@/db/database';
-import { confirmDeleteMaintenanceRecord } from '@/features/maintenance/record-actions';
-import { recordBucket } from '@/features/maintenance/record-filter';
+import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
+import {
+  deleteMaintenanceRecord,
+  updateMaintenanceRecord,
+} from '@/features/maintenance/repository';
 import { oilFilterIncluded } from '@/features/maintenance/types';
-import { deleteMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
-import { formatDistance } from '@/features/vehicles/units';
+import {
+  maintenanceRecordToFormValues,
+  submitMaintenanceForm,
+  type MaintenanceField,
+  type MaintenanceFormValues,
+} from '@/features/maintenance/validation';
+import { formatDistance, groupOdometerInput } from '@/features/vehicles/units';
 import type { AppLanguage } from '@/i18n';
-import { formatCalendarDate, formatCurrency, formatLiters } from '@/lib/format';
+import { CURRENCY_SYMBOLS, useCurrency } from '@/lib/currency';
+import { isIsoDateShape } from '@/lib/date-iso';
+import { formatCalendarDate, formatCurrency, formatLiters, groupAmountInput } from '@/lib/format';
+
+const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
+  oil: 'oil',
+  brakes: 'brakes',
+  tires: 'tires',
+  parts: 'gear',
+  workshop: 'workshop',
+  inspection: 'workshop',
+};
+
+/** Detail rows whose value becomes an inline input in edit mode. */
+type EditableField = 'performedAt' | 'odometer' | 'oilType' | 'oilLiters' | 'cost' | 'provider';
+
+const EMPTY_FORM: MaintenanceFormValues = {
+  category: 'oil',
+  performedAt: '',
+  odometer: '',
+  cost: '',
+  provider: '',
+  atWorkshop: null,
+  notes: '',
+  oilType: '',
+  oilFilter: '',
+  oilFilterIncluded: false,
+  oilLiters: '',
+};
 
 export default function MaintenanceRecordScreen() {
   const { t, i18n } = useTranslation();
@@ -32,71 +83,206 @@ export default function MaintenanceRecordScreen() {
   const recordId = Number(id);
   const { vehicle, record, loading, error, refresh } = useMaintenanceRecord(recordId);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<MaintenanceFormValues>(EMPTY_FORM);
+  const [initialForm, setInitialForm] = useState<MaintenanceFormValues | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<MaintenanceField, string>>>({});
+  const [odometerEdited, setOdometerEdited] = useState(false);
+  const [odometerFocused, setOdometerFocused] = useState(false);
+  const [costFocused, setCostFocused] = useState(false);
+  const [litersFocused, setLitersFocused] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
+  const currency = useCurrency();
 
-  const confirmDelete = () => {
-    if (!record) return;
-    confirmDeleteMaintenanceRecord({
-      t,
-      recordId: record.id,
-      deleteRecord: (rid) => deleteMaintenanceRecord(getDatabase(), rid),
-      onDeleted: () => router.back(),
-      onError: () => setDeleteError(t('maintenance.deleteError')),
-    });
+  const dirty = initialForm !== null && JSON.stringify(form) !== JSON.stringify(initialForm);
+
+  const setField = <K extends keyof MaintenanceFormValues>(
+    key: K,
+    value: MaintenanceFormValues[K],
+  ) => {
+    setForm((v) => ({ ...v, [key]: value }));
+    setSaveError(null);
   };
 
-  const rows = record
-    ? ([
+  const startEditing = () => {
+    if (!record || !vehicle) return;
+    const initial = maintenanceRecordToFormValues(record, vehicle.preferredDistanceUnit);
+    setForm(initial);
+    setInitialForm(initial);
+    setFieldErrors({});
+    setOdometerEdited(false);
+    setSaveError(null);
+    setEditing(true);
+  };
+
+  const requestExitEdit = () => {
+    if (dirty) {
+      setDiscarding(true);
+    } else {
+      setEditing(false);
+    }
+  };
+
+  const saveRecord = async () => {
+    if (!record || !vehicle) return;
+    setSubmitting(true);
+    setSaveError(null);
+    const result = await submitMaintenanceForm(
+      form,
+      vehicle.id,
+      vehicle.preferredDistanceUnit,
+      (data) => {
+        const { vehicleId: _vehicleId, ...fields } = data;
+        updateMaintenanceRecord(getDatabase(), record.id, fields);
+      },
+      { edited: odometerEdited, originalKm: record.odometerKm },
+    );
+    setSubmitting(false);
+    if (result.ok) {
+      refresh();
+      setEditing(false);
+    } else if ('fieldErrors' in result && result.fieldErrors) {
+      setFieldErrors(
+        Object.fromEntries(
+          Object.entries(result.fieldErrors).map(([field, code]) => [
+            field,
+            t(`validation.${code}`),
+          ]),
+        ),
+      );
+    } else {
+      setSaveError(t('maintenance.saveError'));
+    }
+  };
+
+  // Hardware back while editing returns to the read view (confirming first
+  // when there are unsaved changes) instead of leaving the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!editing) return undefined;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        requestExitEdit();
+        return true;
+      });
+      return () => subscription.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editing, dirty]),
+  );
+
+  const deleteRecord = () => {
+    if (!record) return;
+    try {
+      deleteMaintenanceRecord(getDatabase(), record.id);
+      router.back();
+    } catch (err) {
+      // Stay on screen and surface a translated, retryable error.
+      console.error('Maintenance record delete failed', err);
+      setConfirming(false);
+      setDeleteError(t('maintenance.deleteError'));
+    }
+  };
+
+  const bucket = record ? recordBucket(record) : null;
+  const bucketIcon = bucket ? (BUCKET_ICONS[bucket] ?? 'wrench') : 'wrench';
+  const recordTitle = record
+    ? bucket === 'oil'
+      ? t('maintenance.sectionOil')
+      : t(`maintenance.categories.${bucket}`)
+    : '';
+
+  /** Label:value rows inside the detail card — real saved values, '—'
+   *  for empty optional fields. Oil-only fields appear for oil records. */
+  type DetailRowIconKey = 'date' | 'odometer' | 'oilType' | 'oilLiters' | 'cost' | 'provider';
+  const detailRowIcons: Record<DetailRowIconKey, AppIconName> = {
+    date: 'calendarBold',
+    odometer: 'odometer',
+    oilType: 'oilBold',
+    oilLiters: 'oilDropBold',
+    cost: 'coinsBold',
+    provider: 'workshopBold',
+  };
+  const detailRows: {
+    iconKey: DetailRowIconKey;
+    iconSize?: number;
+    label: string;
+    value: string;
+    field: EditableField;
+    numeric?: boolean;
+    /** Unit suffix shown inside the input box in edit mode (L, €, km…). */
+    unit?: string;
+  }[] = record
+    ? [
         {
-          label: t('maintenance.category'),
-          value: t(`maintenance.categories.${recordBucket(record)}`),
+          iconKey: 'date',
+          label: t('maintenance.date'),
+          value: formatCalendarDate(record.performedAt, language),
+          field: 'performedAt',
         },
-        { label: t('maintenance.date'), value: formatCalendarDate(record.performedAt, language) },
         {
-          label: t('maintenance.odometer', {
-            unit:
-              vehicle &&
-              t(vehicle.preferredDistanceUnit === 'km' ? 'units.kilometer' : 'units.mile'),
-          }),
+          iconKey: 'odometer',
+          label: t('maintenance.odometerLabel'),
           value:
             record.odometerKm !== null && vehicle
               ? formatDistance(record.odometerKm, vehicle.preferredDistanceUnit, language)
               : '—',
+          field: 'odometer',
+          numeric: true,
+          unit: vehicle
+            ? t(vehicle.preferredDistanceUnit === 'mi' ? 'units.mile' : 'units.kilometer')
+            : undefined,
+        },
+        ...(record.category === 'oil'
+          ? [
+              {
+                iconKey: 'oilType' as DetailRowIconKey,
+                iconSize: 34,
+                label: t('maintenance.oilTypeLabel'),
+                value: record.oil?.oilType ?? '—',
+                field: 'oilType' as EditableField,
+              },
+              {
+                iconKey: 'oilLiters' as DetailRowIconKey,
+                label: t('maintenance.quantity'),
+                value:
+                  record.oil?.liters !== null && record.oil?.liters !== undefined
+                    ? formatLiters(record.oil.liters, language)
+                    : '—',
+                field: 'oilLiters' as EditableField,
+                numeric: true,
+                unit: 'L',
+              },
+            ]
+          : []),
+        {
+          iconKey: 'cost',
+          label: t('maintenance.cost'),
+          value: record.cost !== null ? formatCurrency(record.cost, currency, language) : '—',
+          field: 'cost',
+          numeric: true,
+          unit: CURRENCY_SYMBOLS[currency],
         },
         {
-          label: t('maintenance.cost'),
-          value: record.cost !== null ? formatCurrency(record.cost, 'EUR', language) : '—',
+          iconKey: 'provider',
+          label: t('maintenance.providerLabel'),
+          value: record.provider ?? '—',
+          field: 'provider',
         },
-        { label: t('maintenance.provider'), value: record.provider ?? '—' },
-        ...(record.category === 'parts'
-          ? ([
-              {
-                label: t('maintenance.atWorkshop'),
-                value:
-                  record.atWorkshop == null
-                    ? '—'
-                    : record.atWorkshop
-                      ? t('common.yes')
-                      : t('common.no'),
-              },
-            ] as const)
-          : []),
-        { label: t('maintenance.notes'), value: record.notes ?? '—' },
-        ...(record.oil
-          ? ([
-              { label: t('maintenance.oilType'), value: record.oil.oilType ?? '—' },
-              {
-                label: t('maintenance.oilFilter'),
-                value: oilFilterIncluded(record.oil) ? t('maintenance.filterIncluded') : '—',
-              },
-              {
-                label: t('maintenance.oilLiters'),
-                value: record.oil.liters !== null ? formatLiters(record.oil.liters, language) : '—',
-              },
-            ] as const)
-          : []),
-      ] as const)
+      ]
     : [];
+
+  const workshopLabel =
+    record?.category === 'parts' && record.atWorkshop !== null && record.atWorkshop !== undefined
+      ? t(
+          record.atWorkshop
+            ? 'maintenance.atWorkshopChoices.workshop'
+            : 'maintenance.atWorkshopChoices.self',
+        )
+      : null;
 
   return (
     <ThemedView style={styles.container}>
@@ -104,24 +290,20 @@ export default function MaintenanceRecordScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
-          title={
-            record ? t(`maintenance.categories.${recordBucket(record)}`) : t('maintenance.record')
-          }
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model}` : undefined}
-          onBack={router.back}
-          actions={
-            record ? (
-              <Pressable
-                onPress={() => router.push(`/maintenance/${record.id}/edit`)}
-                accessibilityRole="button"
-                accessibilityLabel={t('maintenance.editRecord')}
-                hitSlop={Spacing.two}
-                style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
-              >
-                <AppIcon name="edit" size={22} color={MotorColors.onPetroleum} />
-              </Pressable>
+          title={record ? recordTitle : t('maintenance.recordDetail')}
+          variant="compact"
+          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitleTrailing={
+            vehicle ? (
+              <>
+                <AppIcon name="odometer" size={18} color={`${MotorColors.onPetroleum}CC`} />
+                <ThemedText type="small" style={styles.subtitleKm} numberOfLines={1}>
+                  {formatDistance(vehicle.odometerKm, vehicle.preferredDistanceUnit, language)}
+                </ThemedText>
+              </>
             ) : undefined
           }
+          onBack={editing ? requestExitEdit : router.back}
         />
         {loading ? (
           <ThemedView style={styles.centered}>
@@ -174,47 +356,266 @@ export default function MaintenanceRecordScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.card}>
-              {rows.map((row) => (
-                <View key={row.label} style={styles.row}>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {row.label}
-                  </ThemedText>
-                  <ThemedText type="default" style={styles.rowValue}>
-                    {row.value}
+              {/* Hero — big category badge + record title, centered. */}
+              <View style={[styles.heroBadge, bucket === 'oil' && styles.heroBadgeOil]}>
+                <AppIcon
+                  name={bucketIcon}
+                  size={81}
+                  color={bucket === 'oil' ? MotorColors.warning : MotorColors.petroleum}
+                />
+              </View>
+              <ThemedText type="default" style={styles.heroTitle}>
+                {recordTitle}
+              </ThemedText>
+              <View style={styles.rowsBlock}>
+                {detailRows.map((row) => (
+                  <View key={row.label}>
+                    <MintFieldRow
+                      icon={detailRowIcons[row.iconKey]}
+                      iconSize={row.iconSize}
+                      label={`${row.label}:`}
+                    >
+                      {editing ? (
+                        row.field === 'performedAt' ? (
+                          <MintValueButton
+                            onPress={() => setDatePickerOpen(true)}
+                            accessibilityLabel={t('maintenance.datePickerLabel')}
+                            text={
+                              isIsoDateShape(form.performedAt)
+                                ? formatCalendarDate(form.performedAt, language)
+                                : form.performedAt || t('maintenance.dateSelect')
+                            }
+                          />
+                        ) : (
+                          <MintValueInput
+                            value={
+                              row.field === 'odometer' && !odometerFocused
+                                ? groupOdometerInput(form.odometer, language)
+                                : (row.field === 'cost' && !costFocused) ||
+                                    (row.field === 'oilLiters' && !litersFocused)
+                                  ? groupAmountInput(form[row.field], language)
+                                  : form[row.field]
+                            }
+                            onChangeText={(v) => {
+                              setField(
+                                row.field,
+                                row.field === 'odometer' ? v.replace(/\D/g, '') : v,
+                              );
+                              if (row.field === 'odometer') setOdometerEdited(true);
+                            }}
+                            keyboardType={row.numeric ? 'decimal-pad' : 'default'}
+                            selectTextOnFocus
+                            unit={row.unit}
+                            accessibilityLabel={row.label}
+                            onFocus={
+                              row.field === 'odometer'
+                                ? () => setOdometerFocused(true)
+                                : row.field === 'cost'
+                                  ? () => setCostFocused(true)
+                                  : row.field === 'oilLiters'
+                                    ? () => setLitersFocused(true)
+                                    : undefined
+                            }
+                            onBlur={
+                              row.field === 'odometer'
+                                ? () => setOdometerFocused(false)
+                                : row.field === 'cost'
+                                  ? () => setCostFocused(false)
+                                  : row.field === 'oilLiters'
+                                    ? () => setLitersFocused(false)
+                                    : undefined
+                            }
+                          />
+                        )
+                      ) : (
+                        <ThemedText type="default" style={styles.detailValue} numberOfLines={1}>
+                          {row.value}
+                        </ThemedText>
+                      )}
+                    </MintFieldRow>
+                    {editing && fieldErrors[row.field] ? (
+                      <ThemedText type="small" style={styles.fieldError}>
+                        {fieldErrors[row.field]}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+              {record.oil ? (
+                editing ? (
+                  <Pressable
+                    onPress={() => setField('oilFilterIncluded', !form.oilFilterIncluded)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: form.oilFilterIncluded }}
+                    style={({ pressed }) => [styles.checkboxRow, pressed && styles.pressed]}
+                  >
+                    <AppIcon name="oilFilterBold" size={28} color={MotorColors.actionDark} />
+                    <ThemedText type="smallBold" style={styles.checkboxLabel}>
+                      {t('maintenance.oilFilterIncluded')}
+                    </ThemedText>
+                    <View
+                      style={[
+                        styles.checkboxBox,
+                        form.oilFilterIncluded && styles.checkboxBoxChecked,
+                      ]}
+                    >
+                      {form.oilFilterIncluded ? (
+                        <ThemedText type="smallBold" style={styles.checkboxMark}>
+                          {'✓'}
+                        </ThemedText>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                ) : oilFilterIncluded(record.oil) ? (
+                  <View style={styles.filterPill}>
+                    <ThemedText type="smallBold" style={styles.filterPillText} numberOfLines={1}>
+                      {t('maintenance.filterIncludedPill')}
+                    </ThemedText>
+                  </View>
+                ) : null
+              ) : null}
+              {workshopLabel ? (
+                <View style={styles.filterPill}>
+                  <ThemedText type="smallBold" style={styles.filterPillText} numberOfLines={1}>
+                    {workshopLabel}
                   </ThemedText>
                 </View>
-              ))}
-            </View>
-
-            <View style={styles.card}>
+              ) : null}
+              {editing ? (
+                <View style={styles.notesBlock}>
+                  <View style={styles.notesLabel}>
+                    <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />
+                    <ThemedText type="default" style={styles.detailLabel}>
+                      {t('maintenance.notes')}
+                    </ThemedText>
+                  </View>
+                  <MintTextArea
+                    value={form.notes}
+                    onChangeText={(v) => setField('notes', v)}
+                    placeholder={t('maintenance.notesPlaceholder')}
+                    accessibilityLabel={t('maintenance.notes')}
+                  />
+                </View>
+              ) : record.notes ? (
+                <View style={styles.notesBlock}>
+                  <View style={styles.notesLabel}>
+                    <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />
+                    <ThemedText type="default" style={styles.detailLabel}>
+                      {t('maintenance.notes')}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="default" style={styles.notesText}>
+                    {record.notes}
+                  </ThemedText>
+                </View>
+              ) : null}
               {deleteError ? (
                 <ThemedText type="small" style={styles.errorText}>
                   {deleteError}
                 </ThemedText>
               ) : null}
-              <Pressable
-                onPress={() => router.push(`/maintenance/${record.id}/edit`)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
-              >
-                <AppIcon name="edit" size={18} color={MotorColors.text} />
-                <ThemedText type="smallBold" style={styles.editButtonText}>
-                  {t('common.edit')}
+              {saveError ? (
+                <ThemedText type="small" style={styles.errorText}>
+                  {saveError}
                 </ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={confirmDelete}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-              >
-                <AppIcon name="delete" size={18} color={MotorColors.error} />
-                <ThemedText type="smallBold" style={styles.deleteText}>
-                  {t('maintenance.deleteRecord')}
-                </ThemedText>
-              </Pressable>
+              ) : null}
+              <View style={styles.actions}>
+                {editing ? (
+                  <>
+                    <Pressable
+                      onPress={saveRecord}
+                      disabled={submitting}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('common.save')}
+                      style={({ pressed }) => [
+                        styles.editButton,
+                        pressed && styles.pressed,
+                        submitting && styles.submitDisabled,
+                      ]}
+                    >
+                      {submitting ? (
+                        <ActivityIndicator color={MotorColors.surface} size="small" />
+                      ) : (
+                        <>
+                          <ThemedText type="smallBold" style={styles.saveMark}>
+                            {'✓'}
+                          </ThemedText>
+                          <ThemedText type="smallBold" style={styles.editButtonText}>
+                            {t('common.save')}
+                          </ThemedText>
+                        </>
+                      )}
+                    </Pressable>
+                    <Pressable
+                      onPress={requestExitEdit}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
+                    >
+                      <ThemedText type="smallBold" style={styles.cancelText}>
+                        {t('common.cancel')}
+                      </ThemedText>
+                    </Pressable>
+                  </>
+                ) : (
+                  <>
+                    <Pressable
+                      onPress={startEditing}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('maintenance.editRecord')}
+                      style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                    >
+                      <AppIcon name="editBold" size={18} color={MotorColors.surface} />
+                      <ThemedText type="smallBold" style={styles.editButtonText}>
+                        {t('maintenance.editRecord')}
+                      </ThemedText>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setConfirming(true)}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
+                    >
+                      <AppIcon name="delete" size={18} color={MotorColors.error} />
+                      <ThemedText type="smallBold" style={styles.deleteText}>
+                        {t('maintenance.deleteRecord')}
+                      </ThemedText>
+                    </Pressable>
+                  </>
+                )}
+              </View>
             </View>
           </ScrollView>
         )}
+        <ConfirmDialog
+          visible={confirming}
+          destructive
+          title={t('maintenance.deleteTitle')}
+          message={t('maintenance.deleteMessage')}
+          confirmLabel={t('common.delete')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={deleteRecord}
+          onCancel={() => setConfirming(false)}
+        />
+        <ConfirmDialog
+          visible={discarding}
+          title={t('maintenance.discardTitle')}
+          message={t('maintenance.discardMessage')}
+          confirmLabel={t('maintenance.discard')}
+          cancelLabel={t('common.cancel')}
+          onConfirm={() => {
+            setDiscarding(false);
+            setEditing(false);
+          }}
+          onCancel={() => setDiscarding(false)}
+        />
+        <CalendarPicker
+          visible={datePickerOpen}
+          value={form.performedAt}
+          onSelect={(isoDate) => {
+            setField('performedAt', isoDate);
+            setDatePickerOpen(false);
+          }}
+          onCancel={() => setDatePickerOpen(false)}
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -250,13 +651,8 @@ const styles = StyleSheet.create({
   centeredText: {
     textAlign: 'center',
   },
-  headerButton: {
-    width: MinTouchTarget,
-    height: MinTouchTarget,
-    borderRadius: Radii.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: `${MotorColors.onPetroleum}1F`,
+  subtitleKm: {
+    color: `${MotorColors.onPetroleum}CC`,
   },
   card: {
     backgroundColor: MotorColors.surface,
@@ -267,10 +663,127 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     ...Shadows.card,
   },
-  row: {
+  heroBadge: {
+    width: 76,
+    height: 76,
+    borderRadius: Radii.medium,
+    backgroundColor: `${MotorColors.action}1F`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  heroBadgeOil: {
+    backgroundColor: `${MotorColors.warning}26`,
+  },
+  heroTitle: {
+    color: MotorColors.text,
+    fontSize: 22,
+    fontWeight: 700,
+    textAlign: 'center',
+  },
+  rowsBlock: {
+    gap: Spacing.two,
+  },
+  detailValue: {
+    flex: 1,
+    color: MotorColors.text,
+    fontWeight: 700,
+    textAlign: 'right',
+  },
+  detailLabel: {
+    color: MotorColors.text,
+    fontWeight: 700,
+  },
+  fieldError: {
+    color: MotorColors.error,
+    textAlign: 'right',
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: MinTouchTarget,
+    alignSelf: 'flex-start',
+    marginTop: -Spacing.two,
+    marginBottom: -Spacing.two,
+  },
+  checkboxBox: {
+    width: 24,
+    height: 24,
+    borderRadius: Radii.small,
+    borderWidth: 2,
+    borderColor: MotorColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxBoxChecked: {
+    backgroundColor: MotorColors.action,
+    borderColor: MotorColors.action,
+  },
+  checkboxMark: {
+    color: MotorColors.surface,
+    fontSize: 14,
+    lineHeight: 16,
+  },
+  checkboxLabel: {
+    color: MotorColors.text,
+  },
+  saveMark: {
+    color: MotorColors.surface,
+    fontSize: 16,
+  },
+  cancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: MinTouchTarget,
+    borderRadius: Radii.medium,
+    backgroundColor: MotorColors.surface,
+    borderColor: MotorColors.border,
+    borderWidth: 1,
+  },
+  cancelText: {
+    color: MotorColors.petroleum,
+  },
+  submitDisabled: {
+    opacity: 0.7,
+  },
+  actions: {
+    gap: Spacing.two,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    borderRadius: Radii.medium,
+    backgroundColor: MotorColors.action,
+    minHeight: MinTouchTarget,
+    ...Shadows.card,
+  },
+  editButtonText: {
+    color: MotorColors.surface,
+  },
+  filterPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: `${MotorColors.action}1F`,
+    borderRadius: Radii.medium,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+  },
+  filterPillText: {
+    color: MotorColors.action,
+    fontSize: 14,
+  },
+  notesBlock: {
     gap: Spacing.half,
   },
-  rowValue: {
+  notesLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  notesText: {
     color: MotorColors.text,
   },
   primaryButton: {
@@ -286,20 +799,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.65,
-  },
-  editButton: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    borderRadius: Radii.medium,
-    borderWidth: 1,
-    borderColor: MotorColors.border,
-    backgroundColor: MotorColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: MinTouchTarget,
-  },
-  editButtonText: {
-    color: MotorColors.text,
   },
   deleteButton: {
     flexDirection: 'row',

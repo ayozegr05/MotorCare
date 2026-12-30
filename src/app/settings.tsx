@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/app-icon';
+import { CurrencySelector } from '@/components/currency-selector';
 import { LanguageSelector } from '@/components/language-selector';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedView } from '@/components/themed-view';
@@ -31,6 +32,7 @@ export default function SettingsScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <LanguageSelector />
+          <CurrencySelector />
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

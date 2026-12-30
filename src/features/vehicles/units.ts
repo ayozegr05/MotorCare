@@ -25,6 +25,17 @@ export function parseUserNumber(raw: string): number {
   return normalized === '' ? NaN : Number(normalized);
 }
 
+/**
+ * Renders an odometer-style input grouped with the locale thousands
+ * separator (es `195.000`, en `195,000`). Display-only — apply it while the
+ * field is NOT focused and keep digits-only text in state, so
+ * {@link parseUserNumber} and every downstream parser keep working.
+ */
+export function groupOdometerInput(raw: string, language: AppLanguage): string {
+  const digits = raw.replace(/\D/g, '');
+  return digits === '' ? '' : formatNumber(Number(digits), language);
+}
+
 /** Converts a user-entered distance into canonical kilometres. */
 export function distanceToKm(value: number, unit: DistanceUnit): number {
   return unit === 'mi' ? value * KM_PER_MILE : value;

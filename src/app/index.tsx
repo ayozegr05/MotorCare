@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/app-icon';
+import { BrandMark } from '@/components/brand-mark';
 import { BottomNavBar } from '@/components/bottom-nav-bar';
 import { DotsIcon } from '@/components/nav-icons';
 import { PlusIcon } from '@/components/secondary-icons';
@@ -42,9 +43,7 @@ export default function GarageScreen() {
         <View style={styles.brandBar}>
           <View style={styles.brandRow}>
             <View style={styles.brandTexts}>
-              <ThemedText type="smallBold" style={styles.brandWordmark}>
-                MotorCare
-              </ThemedText>
+              <BrandMark />
               <ThemedText type="subtitle" style={styles.brandTitle}>
                 {t('garage.myVehicles')}
               </ThemedText>
@@ -241,7 +240,9 @@ const styles = StyleSheet.create({
     backgroundColor: MotorColors.petroleum,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
-    paddingBottom: Spacing.four,
+    // Extra 4dp of gap above the title is taken back here so the band keeps
+    // its previous total height.
+    paddingBottom: Spacing.four - Spacing.one,
   },
   brandRow: {
     flexDirection: 'row',
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
   },
   brandTexts: {
     flex: 1,
-    gap: Spacing.one,
+    gap: Spacing.two,
   },
   menuButton: {
     width: MinTouchTarget,
@@ -262,12 +263,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-  },
-  brandWordmark: {
-    color: MotorColors.onPetroleum,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    fontSize: 13,
   },
   brandTitle: {
     color: MotorColors.onPetroleum,

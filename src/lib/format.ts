@@ -75,6 +75,24 @@ export function formatLiters(liters: number, language: AppLanguage): string {
   return `${formatNumber(liters, language, 2)} L`;
 }
 
+const DECIMAL_SEPARATOR: Record<AppLanguage, string> = { es: ',', en: '.' };
+
+/**
+ * Renders a decimal-capable input grouped with the locale thousands
+ * separator while preserving the decimal part as typed (es `1.234,56`,
+ * en `1,234.56`). Display-only — apply it while the field is NOT focused and
+ * keep the raw text in state, so `parseUserNumber` keeps working.
+ */
+export function groupAmountInput(raw: string, language: AppLanguage): string {
+  if (raw.trim() === '') return raw;
+  const sepIdx = raw.search(/[.,]/);
+  const intDigits = (sepIdx === -1 ? raw : raw.slice(0, sepIdx)).replace(/\D/g, '');
+  if (intDigits === '') return raw;
+  const grouped = formatNumber(Number(intDigits), language);
+  if (sepIdx === -1) return grouped;
+  return `${grouped}${DECIMAL_SEPARATOR[language]}${raw.slice(sepIdx + 1).replace(/\D/g, '')}`;
+}
+
 /**
  * Formats a monetary amount. Falls back to "amount CODE" when the runtime's
  * Intl implementation lacks currency support.

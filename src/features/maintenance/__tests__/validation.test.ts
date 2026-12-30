@@ -182,6 +182,13 @@ describe('validateMaintenanceInput', () => {
     });
   });
 
+  it('normalizes the oil type to uppercase on save', () => {
+    const result = validateMaintenanceInput({ ...validForm, oilType: ' 10w40 ' }, 7, 'km');
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.oil?.oilType).toBe('10W40');
+  });
+
   it('produces an all-null oil object for oil records without details', () => {
     const result = validateMaintenanceInput(validForm, 7, 'km');
 

@@ -166,7 +166,9 @@ export function validateMaintenanceInput(
       notes: normalizeOptional(values.notes),
       oil: isOil
         ? {
-            oilType: normalizeOptional(values.oilType),
+            // Viscosity codes are uppercase by convention (5W-30, 10W-40) —
+            // normalize on save so casing typos don't split the history.
+            oilType: normalizeOptional(values.oilType)?.toUpperCase() ?? null,
             // Legacy text passes through untouched — the checkbox is the only
             // filter input, and saving an old record must not lose it.
             oilFilter: normalizeOptional(values.oilFilter),
