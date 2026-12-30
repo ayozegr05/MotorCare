@@ -142,6 +142,18 @@ export const migrations: Migration[] = [
         ADD COLUMN oil_type TEXT`,
     ],
   },
+  {
+    id: 8,
+    name: 'create_maintenance_brake_details',
+    statements: [
+      `CREATE TABLE maintenance_brake_details (
+        record_id INTEGER PRIMARY KEY REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        work TEXT,
+        axle TEXT CHECK (axle IS NULL OR axle IN ('front', 'rear', 'both'))
+      )`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

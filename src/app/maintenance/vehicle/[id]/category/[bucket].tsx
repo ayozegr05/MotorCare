@@ -20,6 +20,7 @@ import {
 } from '@/constants/theme';
 import { MaintenanceRecordCard } from '@/features/maintenance/maintenance-record-card';
 import { OilHistoryCard, OilVehicleCard } from '@/features/maintenance/oil-category-cards';
+import { BrakesHistoryCard, BrakesVehicleCard } from '@/features/maintenance/brakes-category-cards';
 import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
   filterRecordsByCategory,
@@ -183,7 +184,26 @@ export default function MaintenanceCategoryScreen() {
                   />
                 </>
               ) : null}
-              {bucket !== 'oil' ? (
+              {bucket === 'brakes' ? (
+                <>
+                  <BrakesVehicleCard
+                    vehicle={vehicle}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=brakes`)
+                    }
+                  />
+                  <BrakesHistoryCard
+                    records={visibleRecords}
+                    vehicle={vehicle}
+                    language={language}
+                    onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=brakes`)
+                    }
+                  />
+                </>
+              ) : null}
+              {bucket !== 'oil' && bucket !== 'brakes' ? (
                 <Pressable
                   onPress={() =>
                     router.push({
@@ -206,7 +226,7 @@ export default function MaintenanceCategoryScreen() {
                 </Pressable>
               ) : null}
 
-              {bucket !== 'oil' && visibleRecords.length === 0 ? (
+              {bucket !== 'oil' && bucket !== 'brakes' && visibleRecords.length === 0 ? (
                 <View style={styles.empty}>
                   <View style={styles.emptyIconWrap}>
                     <AppIcon name={iconName} size={52} />
@@ -215,7 +235,7 @@ export default function MaintenanceCategoryScreen() {
                     {t('maintenance.noRecordsInCategory')}
                   </ThemedText>
                 </View>
-              ) : bucket !== 'oil' ? (
+              ) : bucket !== 'oil' && bucket !== 'brakes' ? (
                 <View style={styles.records}>
                   {visibleRecords.map((record) => (
                     <MaintenanceRecordCard
@@ -229,9 +249,11 @@ export default function MaintenanceCategoryScreen() {
               ) : null}
             </ScrollView>
           )}
-          {vehicle !== null && !loading && !error && bucket === 'oil' ? (
+          {vehicle !== null && !loading && !error && (bucket === 'oil' || bucket === 'brakes') ? (
             <Pressable
-              onPress={() => router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=oil`)}
+              onPress={() =>
+                router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=${bucket}`)
+              }
               accessibilityRole="button"
               accessibilityLabel={t('maintenance.addRecord')}
               style={({ pressed }) => [styles.fab, pressed && styles.pressed]}

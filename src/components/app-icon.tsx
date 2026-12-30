@@ -22,6 +22,12 @@ const SOURCES = {
   oilFilterBold: require('../../assets/images/icons/primary/oil-filter-bold.png'),
   /** Brakes category. */
   brakes: require('../../assets/images/icons/primary/brakes.png'),
+  /** Axle/drivetrain — brakes "Eje" field. */
+  axle: require('../../assets/images/icons/primary/axle.png'),
+  /** Axle variants with the front/rear/both axles filled — selection state. */
+  axleFront: require('../../assets/images/icons/primary/axle-front.png'),
+  axleRear: require('../../assets/images/icons/primary/axle-rear.png'),
+  axleBoth: require('../../assets/images/icons/primary/axle-both.png'),
   /** Tires category. */
   tires: require('../../assets/images/icons/primary/tires.png'),
   /** Wrench — maintenance navigation and generic maintenance. */

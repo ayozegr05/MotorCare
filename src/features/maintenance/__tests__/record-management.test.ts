@@ -71,6 +71,7 @@ const record: MaintenanceRecord = {
   atWorkshop: null,
   notes: 'Cambio 5W-30',
   oil: null,
+  brakes: null,
   createdAt: '2026-01-15T10:00:00.000Z',
   updatedAt: '2026-01-15T10:00:00.000Z',
 };
@@ -175,6 +176,8 @@ describe('maintenanceRecordToFormValues', () => {
       oilFilter: '',
       oilFilterIncluded: false,
       oilLiters: '',
+      brakeWork: [],
+      brakeAxle: null,
     });
   });
 
@@ -190,6 +193,7 @@ describe('maintenanceRecordToFormValues', () => {
     const oilRecord = {
       ...record,
       oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
+      brakes: null,
     };
 
     const values = maintenanceRecordToFormValues(oilRecord, 'km');

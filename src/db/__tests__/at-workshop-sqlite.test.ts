@@ -143,7 +143,7 @@ describe('migration 005 add_maintenance_at_workshop — real SQLite', () => {
     upToVersion4(native);
     applyMigrations(asMigrationDb(native), migrations);
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 7 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 8 });
   });
 
   it('rolls back to version 4 when the ALTER fails', () => {

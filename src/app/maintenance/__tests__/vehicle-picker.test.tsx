@@ -82,6 +82,7 @@ const oilRecord: MaintenanceRecord = {
   vehicleId: 7,
   category: 'oil',
   oil: { oilType: '5W-30', oilFilter: null, oilFilterIncluded: true, liters: null },
+  brakes: null,
   performedAt: '2025-12-20',
   odometerKm: 160180,
   cost: null,
@@ -478,7 +479,8 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     const texts = allTexts(renderer);
     expect(texts).toContain('Frenos');
     expect(recordCards(renderer)).toHaveLength(0);
-    expect(texts).toContain('Sin registros en esta categoría.');
+    // Brakes now has its own category screen with an integrated empty state.
+    expect(texts).toContain('Sin registros de frenos');
   });
 
   it('keeps workshop separate from parts via atWorkshop', async () => {
@@ -488,6 +490,7 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
       category: 'parts',
       atWorkshop: true,
       oil: null,
+      brakes: null,
     };
     mockMaintenanceState = {
       vehicle: seat,

@@ -7,10 +7,14 @@
  */
 
 import type {
+  BrakeAxle,
+  BrakeDetails,
+  BrakeWork,
   MaintenanceRecord,
   NewMaintenanceRecord,
   OilDetails,
 } from '@/features/maintenance/types';
+import { BRAKE_WORKS } from '@/features/maintenance/types';
 
 type BindValue = string | number | null;
 
@@ -40,11 +44,28 @@ interface MaintenanceRow {
   oil_filter: string | null;
   oil_filter_included: number | null;
   liters: number | null;
+  /** Joined from maintenance_brake_details; null when the record has none. */
+  brake_work: string | null;
+  brake_axle: string | null;
 }
 
 const COLUMNS = `id, vehicle_id, category, performed_at, odometer_km, cost,
   provider, at_workshop, notes, created_at, updated_at,
-  d.oil_type, d.oil_filter, d.oil_filter_included, d.liters`;
+  d.oil_type, d.oil_filter, d.oil_filter_included, d.liters,
+  b.work AS brake_work, b.axle AS brake_axle`;
+
+const JOINS = `LEFT JOIN maintenance_oil_details d ON d.record_id = id
+       LEFT JOIN maintenance_brake_details b ON b.record_id = id`;
+
+/**
+ * Parses the stored `pads,discs` key list into canonical-ordered
+ * {@link BrakeWork} values; unknown legacy keys are dropped, not fatal.
+ */
+function parseBrakeWork(raw: string | null): BrakeWork[] {
+  if (!raw) return [];
+  const known = new Set(raw.split(','));
+  return BRAKE_WORKS.filter((work) => known.has(work));
+}
 
 function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
   const oil: OilDetails | null =
@@ -60,6 +81,14 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
           liters: row.liters,
         }
       : null;
+  const work = parseBrakeWork(row.brake_work);
+  const brakes: BrakeDetails | null =
+    row.category === 'brakes' && (work.length > 0 || row.brake_axle !== null)
+      ? {
+          work,
+          axle: (row.brake_axle as BrakeAxle | null) ?? null,
+        }
+      : null;
   return {
     id: row.id,
     vehicleId: row.vehicle_id,
@@ -71,6 +100,7 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
     atWorkshop: row.at_workshop == null ? null : row.at_workshop === 1,
     notes: row.notes,
     oil,
+    brakes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -96,6 +126,34 @@ function hasOilData(oil: OilDetails | null | undefined): oil is OilDetails {
  * enforces the invariant instead of trusting callers: a non-oil category
  * always clears the detail row and never writes one.
  */
+/**
+ * Detail rows are only written when work or axle carries a value — an empty
+ * brakes object means "no brake data" and leaves the table untouched.
+ */
+function hasBrakeData(brakes: BrakeDetails | null | undefined): brakes is BrakeDetails {
+  return !!brakes && (brakes.work.length > 0 || brakes.axle !== null);
+}
+
+/**
+ * Same contract as {@link writeOilDetails}: replaces the record's brake
+ * details with exactly `brakes`; non-brakes categories always clear the row.
+ */
+function writeBrakeDetails(
+  db: MaintenanceDatabase,
+  recordId: number,
+  category: MaintenanceRecord['category'],
+  brakes: BrakeDetails | null | undefined,
+): void {
+  db.runSync('DELETE FROM maintenance_brake_details WHERE record_id = ?', [recordId]);
+  if (category === 'brakes' && hasBrakeData(brakes)) {
+    db.runSync(
+      `INSERT INTO maintenance_brake_details (record_id, work, axle)
+       VALUES (?, ?, ?)`,
+      [recordId, brakes.work.join(','), brakes.axle],
+    );
+  }
+}
+
 function writeOilDetails(
   db: MaintenanceDatabase,
   recordId: number,
@@ -164,7 +222,7 @@ export function listMaintenanceRecordsForVehicle(
   return db
     .getAllSync<MaintenanceRow>(
       `SELECT ${COLUMNS} FROM maintenance_records
-       LEFT JOIN maintenance_oil_details d ON d.record_id = id
+       ${JOINS}
        WHERE vehicle_id = ?
        ORDER BY performed_at DESC, id DESC`,
       [vehicleId],
@@ -180,7 +238,7 @@ export function getLatestMaintenanceRecordForCategory(
 ): MaintenanceRecord | null {
   const row = db.getFirstSync<MaintenanceRow>(
     `SELECT ${COLUMNS} FROM maintenance_records
-     LEFT JOIN maintenance_oil_details d ON d.record_id = id
+     ${JOINS}
      WHERE vehicle_id = ? AND category = ?
      ORDER BY performed_at DESC, id DESC LIMIT 1`,
     [vehicleId, category],
@@ -194,7 +252,7 @@ export function getMaintenanceRecordById(
 ): MaintenanceRecord | null {
   const row = db.getFirstSync<MaintenanceRow>(
     `SELECT ${COLUMNS} FROM maintenance_records
-     LEFT JOIN maintenance_oil_details d ON d.record_id = id
+     ${JOINS}
      WHERE id = ?`,
     [id],
   );
@@ -229,6 +287,7 @@ export function createMaintenanceRecord(
       ],
     );
     writeOilDetails(db, result.lastInsertRowId, record.category, record.oil);
+    writeBrakeDetails(db, result.lastInsertRowId, record.category, record.brakes);
     created = getMaintenanceRecordById(db, result.lastInsertRowId);
     if (created) {
       syncVehicleOdometer(db, created.vehicleId, record.odometerKm, now);
@@ -273,6 +332,7 @@ export function updateMaintenanceRecord(
       ],
     );
     writeOilDetails(db, id, record.category, record.oil);
+    writeBrakeDetails(db, id, record.category, record.brakes);
     updated = getMaintenanceRecordById(db, id);
     if (updated) {
       syncVehicleOdometer(db, updated.vehicleId, record.odometerKm, now);

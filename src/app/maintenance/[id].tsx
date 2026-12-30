@@ -37,7 +37,8 @@ import {
   deleteMaintenanceRecord,
   updateMaintenanceRecord,
 } from '@/features/maintenance/repository';
-import { oilFilterIncluded } from '@/features/maintenance/types';
+import { brakeRecordTitleKey, oilFilterIncluded } from '@/features/maintenance/types';
+import { axleIconFor, BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
 import {
   maintenanceRecordToFormValues,
@@ -61,7 +62,15 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
 };
 
 /** Detail rows whose value becomes an inline input in edit mode. */
-type EditableField = 'performedAt' | 'odometer' | 'oilType' | 'oilLiters' | 'cost' | 'provider';
+type EditableField =
+  | 'performedAt'
+  | 'odometer'
+  | 'oilType'
+  | 'oilLiters'
+  | 'brakeWork'
+  | 'brakeAxle'
+  | 'cost'
+  | 'provider';
 
 const EMPTY_FORM: MaintenanceFormValues = {
   category: 'oil',
@@ -75,6 +84,8 @@ const EMPTY_FORM: MaintenanceFormValues = {
   oilFilter: '',
   oilFilterIncluded: false,
   oilLiters: '',
+  brakeWork: [],
+  brakeAxle: null,
 };
 
 export default function MaintenanceRecordScreen() {
@@ -192,17 +203,22 @@ export default function MaintenanceRecordScreen() {
   const recordTitle = record
     ? bucket === 'oil'
       ? t('maintenance.sectionOil')
-      : t(`maintenance.categories.${bucket}`)
+      : record.category === 'brakes'
+        ? t(brakeRecordTitleKey(record.brakes?.work))
+        : t(`maintenance.categories.${bucket}`)
     : '';
 
   /** Label:value rows inside the detail card — real saved values, '—'
    *  for empty optional fields. Oil-only fields appear for oil records. */
-  type DetailRowIconKey = 'date' | 'odometer' | 'oilType' | 'oilLiters' | 'cost' | 'provider';
+  type DetailRowIconKey =
+    'date' | 'odometer' | 'oilType' | 'oilLiters' | 'brakeWork' | 'brakeAxle' | 'cost' | 'provider';
   const detailRowIcons: Record<DetailRowIconKey, AppIconName> = {
     date: 'calendarBold',
     odometer: 'odometer',
     oilType: 'oilBold',
     oilLiters: 'oilDropBold',
+    brakeWork: 'brakes',
+    brakeAxle: axleIconFor(record?.brakes?.axle ?? null),
     cost: 'coinsBold',
     provider: 'workshopBold',
   };
@@ -258,6 +274,29 @@ export default function MaintenanceRecordScreen() {
               },
             ]
           : []),
+        ...(record.category === 'brakes'
+          ? [
+              {
+                iconKey: 'brakeWork' as DetailRowIconKey,
+                label: t('maintenance.brakeWorkLabel'),
+                value: record.brakes?.work.length
+                  ? record.brakes.work
+                      .map((work) => t(`maintenance.brakeWorks.${work}`))
+                      .join(' · ')
+                  : '—',
+                field: 'brakeWork' as EditableField,
+              },
+              {
+                iconKey: 'brakeAxle' as DetailRowIconKey,
+                label: t('maintenance.brakeAxleLabel'),
+                value:
+                  record.brakes?.axle != null
+                    ? t(`maintenance.brakeAxles.${record.brakes.axle}`)
+                    : '—',
+                field: 'brakeAxle' as EditableField,
+              },
+            ]
+          : []),
         {
           iconKey: 'cost',
           label: t('maintenance.cost'),
@@ -292,7 +331,11 @@ export default function MaintenanceRecordScreen() {
         <ScreenHeader
           title={record ? recordTitle : t('maintenance.recordDetail')}
           variant="compact"
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitle={
+            vehicle
+              ? `${record?.category === 'brakes' ? `${t('maintenance.categories.brakes')} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              : undefined
+          }
           subtitleTrailing={
             vehicle ? (
               <>
@@ -370,69 +413,86 @@ export default function MaintenanceRecordScreen() {
               <View style={styles.rowsBlock}>
                 {detailRows.map((row) => (
                   <View key={row.label}>
-                    <MintFieldRow
-                      icon={detailRowIcons[row.iconKey]}
-                      iconSize={row.iconSize}
-                      label={`${row.label}:`}
-                    >
-                      {editing ? (
-                        row.field === 'performedAt' ? (
-                          <MintValueButton
-                            onPress={() => setDatePickerOpen(true)}
-                            accessibilityLabel={t('maintenance.datePickerLabel')}
-                            text={
-                              isIsoDateShape(form.performedAt)
-                                ? formatCalendarDate(form.performedAt, language)
-                                : form.performedAt || t('maintenance.dateSelect')
-                            }
-                          />
+                    {editing && row.field === 'brakeWork' ? (
+                      <BrakeWorkChips
+                        value={form.brakeWork}
+                        onChange={(work) => setField('brakeWork', work)}
+                      />
+                    ) : editing && row.field === 'brakeAxle' ? (
+                      <BrakeAxleChips
+                        value={form.brakeAxle}
+                        onChange={(axle) => setField('brakeAxle', axle)}
+                      />
+                    ) : (
+                      <MintFieldRow
+                        icon={detailRowIcons[row.iconKey]}
+                        iconSize={row.iconSize}
+                        label={`${row.label}:`}
+                      >
+                        {editing ? (
+                          row.field === 'performedAt' ? (
+                            <MintValueButton
+                              onPress={() => setDatePickerOpen(true)}
+                              accessibilityLabel={t('maintenance.datePickerLabel')}
+                              text={
+                                isIsoDateShape(form.performedAt)
+                                  ? formatCalendarDate(form.performedAt, language)
+                                  : form.performedAt || t('maintenance.dateSelect')
+                              }
+                            />
+                          ) : (
+                            <MintValueInput
+                              value={
+                                // brakeWork/brakeAxle render as chips above —
+                                // this input only ever sees the string fields.
+                                row.field === 'odometer' && !odometerFocused
+                                  ? groupOdometerInput(form.odometer, language)
+                                  : (row.field === 'cost' && !costFocused) ||
+                                      (row.field === 'oilLiters' && !litersFocused)
+                                    ? groupAmountInput(
+                                        form[row.field as 'cost' | 'oilLiters'],
+                                        language,
+                                      )
+                                    : (form[row.field] as string)
+                              }
+                              onChangeText={(v) => {
+                                setField(
+                                  row.field,
+                                  row.field === 'odometer' ? v.replace(/\D/g, '') : v,
+                                );
+                                if (row.field === 'odometer') setOdometerEdited(true);
+                              }}
+                              keyboardType={row.numeric ? 'decimal-pad' : 'default'}
+                              selectTextOnFocus
+                              unit={row.unit}
+                              accessibilityLabel={row.label}
+                              onFocus={
+                                row.field === 'odometer'
+                                  ? () => setOdometerFocused(true)
+                                  : row.field === 'cost'
+                                    ? () => setCostFocused(true)
+                                    : row.field === 'oilLiters'
+                                      ? () => setLitersFocused(true)
+                                      : undefined
+                              }
+                              onBlur={
+                                row.field === 'odometer'
+                                  ? () => setOdometerFocused(false)
+                                  : row.field === 'cost'
+                                    ? () => setCostFocused(false)
+                                    : row.field === 'oilLiters'
+                                      ? () => setLitersFocused(false)
+                                      : undefined
+                              }
+                            />
+                          )
                         ) : (
-                          <MintValueInput
-                            value={
-                              row.field === 'odometer' && !odometerFocused
-                                ? groupOdometerInput(form.odometer, language)
-                                : (row.field === 'cost' && !costFocused) ||
-                                    (row.field === 'oilLiters' && !litersFocused)
-                                  ? groupAmountInput(form[row.field], language)
-                                  : form[row.field]
-                            }
-                            onChangeText={(v) => {
-                              setField(
-                                row.field,
-                                row.field === 'odometer' ? v.replace(/\D/g, '') : v,
-                              );
-                              if (row.field === 'odometer') setOdometerEdited(true);
-                            }}
-                            keyboardType={row.numeric ? 'decimal-pad' : 'default'}
-                            selectTextOnFocus
-                            unit={row.unit}
-                            accessibilityLabel={row.label}
-                            onFocus={
-                              row.field === 'odometer'
-                                ? () => setOdometerFocused(true)
-                                : row.field === 'cost'
-                                  ? () => setCostFocused(true)
-                                  : row.field === 'oilLiters'
-                                    ? () => setLitersFocused(true)
-                                    : undefined
-                            }
-                            onBlur={
-                              row.field === 'odometer'
-                                ? () => setOdometerFocused(false)
-                                : row.field === 'cost'
-                                  ? () => setCostFocused(false)
-                                  : row.field === 'oilLiters'
-                                    ? () => setLitersFocused(false)
-                                    : undefined
-                            }
-                          />
-                        )
-                      ) : (
-                        <ThemedText type="default" style={styles.detailValue} numberOfLines={1}>
-                          {row.value}
-                        </ThemedText>
-                      )}
-                    </MintFieldRow>
+                          <ThemedText type="default" style={styles.detailValue} numberOfLines={1}>
+                            {row.value}
+                          </ThemedText>
+                        )}
+                      </MintFieldRow>
+                    )}
                     {editing && fieldErrors[row.field] ? (
                       <ThemedText type="small" style={styles.fieldError}>
                         {fieldErrors[row.field]}

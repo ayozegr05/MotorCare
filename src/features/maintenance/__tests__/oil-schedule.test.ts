@@ -33,6 +33,7 @@ const oilRecord: MaintenanceRecord = {
   atWorkshop: null,
   notes: null,
   oil: null,
+  brakes: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
 };

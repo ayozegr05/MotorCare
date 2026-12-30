@@ -44,3 +44,7 @@ invented.
 | primary/bell.png | provided by the project owner | TBD | TBD |
 | primary/eye.png | provided by the project owner | TBD | TBD |
 | primary/swap.png | provided by the project owner | TBD | TBD |
+| primary/axle.png | provided by the project owner | TBD | TBD |
+| primary/axle-front.png | derived from primary/axle.png (front axle filled) | TBD | TBD |
+| primary/axle-rear.png | derived from primary/axle.png (rear axle filled) | TBD | TBD |
+| primary/axle-both.png | derived from primary/axle.png (both axles filled) | TBD | TBD |

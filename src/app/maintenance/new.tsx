@@ -79,7 +79,11 @@ export default function NewMaintenanceScreen() {
         <ScreenHeader
           title={t('maintenance.newTitle')}
           variant="compact"
-          subtitle={vehicle ? `${vehicle.make} ${vehicle.model} ·` : undefined}
+          subtitle={
+            vehicle
+              ? `${lockedCategory === 'brakes' ? `${t('maintenance.categories.brakes')} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              : undefined
+          }
           subtitleTrailing={
             vehicle ? (
               <>

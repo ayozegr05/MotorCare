@@ -140,7 +140,35 @@
     "dateSelect": "Select date",
     "datePickerLabel": "Open calendar",
     "dateManualLabel": "Enter date manually (YYYY-MM-DD)",
-    "datePlaceholder": "YYYY-MM-DD"
+    "datePlaceholder": "YYYY-MM-DD",
+    "brakeWorkLabel": "What was done",
+    "brakeWorks": {
+      "pads": "Pads",
+      "discs": "Discs",
+      "fluid": "Fluid",
+      "shoes": "Shoes",
+      "other": "Other"
+    },
+    "brakeAxleLabel": "Axle",
+    "brakeAxles": {
+      "front": "Front",
+      "rear": "Rear",
+      "both": "Both",
+      "unspecified": "Not specified"
+    },
+    "brakeTitles": {
+      "pads": "Brake pad change",
+      "discs": "Brake disc change",
+      "fluid": "Brake fluid change",
+      "shoes": "Brake shoe change",
+      "other": "Brake inspection"
+    },
+    "brakeRecordGeneric": "Brake maintenance",
+    "vehicleBrakesTitle": "Vehicle brakes",
+    "vehicleBrakesSubtitle": "Pads, discs and brake fluid",
+    "brakesHistoryTitle": "Brake history",
+    "noBrakesRecords": "No brake records",
+    "registerMaintenance": "Log maintenance"
   },
   "vehicles": {
     "vehicle": "Vehicle",

@@ -12,7 +12,11 @@
  */
 
 import {
+  BRAKE_AXLES,
+  BRAKE_WORKS,
   MAINTENANCE_CATEGORIES,
+  type BrakeAxle,
+  type BrakeWork,
   type MaintenanceRecord,
   type NewMaintenanceRecord,
 } from '@/features/maintenance/types';
@@ -48,6 +52,13 @@ export interface MaintenanceFormValues {
    */
   oilFilterIncluded: boolean;
   oilLiters: string;
+  /**
+   * Brake-job fields — only validated when category is `brakes`. `brakeWork`
+   * holds the selected {@link BrakeWork} keys (multi-select); `brakeAxle` is
+   * the single-select axle, null = "No indicado".
+   */
+  brakeWork: BrakeWork[];
+  brakeAxle: BrakeAxle | null;
 }
 
 export type MaintenanceField = keyof MaintenanceFormValues;
@@ -135,6 +146,21 @@ export function validateMaintenanceInput(
     }
   }
 
+  // Brake specifics are validated only for brakes records; for other
+  // categories the fields are hidden and the output carries `brakes: null`.
+  const isBrakes = values.category === 'brakes';
+  const brakes = isBrakes
+    ? {
+        // Keep only known keys, re-ordered canonically — the UI toggles in
+        // tap order but storage and summaries follow BRAKE_WORKS order.
+        work: BRAKE_WORKS.filter((work) => values.brakeWork.includes(work)),
+        axle:
+          values.brakeAxle !== null && isMember(values.brakeAxle, BRAKE_AXLES)
+            ? values.brakeAxle
+            : null,
+      }
+    : null;
+
   // Oil specifics are validated only for oil records; for other categories
   // the fields are hidden and the output carries `oil: null`.
   const isOil = values.category === 'oil';
@@ -176,6 +202,7 @@ export function validateMaintenanceInput(
             liters,
           }
         : null,
+      brakes,
     },
   };
 }
@@ -211,6 +238,8 @@ export function maintenanceRecordToFormValues(
       record.oil?.oilFilterIncluded ??
       (record.oil?.oilFilter != null && record.oil.oilFilter !== ''),
     oilLiters: record.oil?.liters == null ? '' : String(record.oil.liters),
+    brakeWork: record.brakes?.work ?? [],
+    brakeAxle: record.brakes?.axle ?? null,
   };
 }
 

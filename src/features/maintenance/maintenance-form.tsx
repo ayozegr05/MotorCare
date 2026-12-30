@@ -14,6 +14,7 @@ import {
 import { OptionRow } from '@/components/option-row';
 import { ThemedText } from '@/components/themed-text';
 import { MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
+import { BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
 import { OIL_VISCOSITIES } from '@/features/maintenance/oil-viscosities';
 import { CURRENCY_SYMBOLS, useCurrency } from '@/lib/currency';
 import { isIsoDateShape } from '@/lib/date-iso';
@@ -101,6 +102,8 @@ const DEFAULTS: MaintenanceFormValues = {
   oilFilter: '',
   oilFilterIncluded: false,
   oilLiters: '',
+  brakeWork: [],
+  brakeAxle: null,
 };
 
 export function MaintenanceForm({
@@ -268,6 +271,13 @@ export function MaintenanceForm({
     </>
   );
 
+  const brakesFields = (
+    <>
+      <BrakeWorkChips value={values.brakeWork} onChange={(work) => set('brakeWork', work)} />
+      <BrakeAxleChips value={values.brakeAxle} onChange={(axle) => set('brakeAxle', axle)} />
+    </>
+  );
+
   const workshopRow = (
     <OptionRow<WorkshopChoice>
       label={t('maintenance.atWorkshop')}
@@ -388,9 +398,20 @@ export function MaintenanceForm({
           {fieldErrorText('odometer')}
         </View>
         {values.category === 'oil' ? oilFields : null}
+        {values.category === 'brakes' ? brakesFields : null}
         {values.category === 'parts' ? workshopRow : null}
-        {providerField}
-        {costField}
+        {/* Brakes order per the approved mockup: Coste → Proveedor. */}
+        {values.category === 'brakes' ? (
+          <>
+            {costField}
+            {providerField}
+          </>
+        ) : (
+          <>
+            {providerField}
+            {costField}
+          </>
+        )}
         <View style={styles.notesBlock}>
           <View style={styles.notesLabelRow}>
             <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />

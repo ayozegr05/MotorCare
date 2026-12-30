@@ -140,7 +140,35 @@
     "dateSelect": "Seleccionar fecha",
     "datePickerLabel": "Abrir calendario",
     "dateManualLabel": "Introducir fecha manualmente (AAAA-MM-DD)",
-    "datePlaceholder": "AAAA-MM-DD"
+    "datePlaceholder": "AAAA-MM-DD",
+    "brakeWorkLabel": "Qué se hizo",
+    "brakeWorks": {
+      "pads": "Pastillas",
+      "discs": "Discos",
+      "fluid": "Líquido",
+      "shoes": "Zapatas",
+      "other": "Otro"
+    },
+    "brakeAxleLabel": "Eje",
+    "brakeAxles": {
+      "front": "Delantero",
+      "rear": "Trasero",
+      "both": "Ambos",
+      "unspecified": "No indicado"
+    },
+    "brakeTitles": {
+      "pads": "Cambio de pastillas",
+      "discs": "Cambio de discos",
+      "fluid": "Cambio de líquido de frenos",
+      "shoes": "Cambio de zapatas",
+      "other": "Revisión de frenos"
+    },
+    "brakeRecordGeneric": "Mantenimiento de frenos",
+    "vehicleBrakesTitle": "Frenos del vehículo",
+    "vehicleBrakesSubtitle": "Pastillas, discos y líquido de frenos",
+    "brakesHistoryTitle": "Historial de frenos",
+    "noBrakesRecords": "Sin registros de frenos",
+    "registerMaintenance": "Registrar mantenimiento"
   },
   "vehicles": {
     "vehicle": "Vehículo",

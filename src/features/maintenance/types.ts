@@ -56,12 +56,56 @@ export function oilFilterIncluded(oil: OilDetails | null | undefined): boolean {
   return oil.oilFilter !== null && oil.oilFilter !== '';
 }
 
+/**
+ * Brake-work kinds offered by the "Qué se hizo" multi-select. The array is
+ * also the canonical ordering: stored lists and summaries always follow it.
+ */
+export const BRAKE_WORKS = ['pads', 'discs', 'fluid', 'shoes', 'other'] as const;
+export type BrakeWork = (typeof BRAKE_WORKS)[number];
+
+/**
+ * Axle choices for brake work — single select. `null` (no stored value)
+ * means "No indicado": the explicit choice and an unanswered legacy record
+ * collapse to the same meaning.
+ */
+export const BRAKE_AXLES = ['front', 'rear', 'both'] as const;
+export type BrakeAxle = (typeof BRAKE_AXLES)[number];
+
+/**
+ * Brake-job specific data, stored in `maintenance_brake_details` (1:1 with
+ * the record), mirroring {@link OilDetails}: a brakes record with no data
+ * simply has no detail row.
+ */
+export interface BrakeDetails {
+  /**
+   * Work performed, in canonical {@link BRAKE_WORKS} order. Persisted as a
+   * comma-separated key list; an empty array means "not recorded" and never
+   * writes a detail row by itself.
+   */
+  work: BrakeWork[];
+  /** Axle the work applied to; null = "No indicado". */
+  axle: BrakeAxle | null;
+}
+
+/**
+ * i18n key for a brakes record's summary title: a single work item names the
+ * job ("Cambio de pastillas"), several or none fall back to the generic
+ * "Mantenimiento de frenos". Keys live under `maintenance.brakeTitles.*`.
+ */
+export function brakeRecordTitleKey(work: BrakeWork[] | null | undefined): string {
+  return work && work.length === 1
+    ? `maintenance.brakeTitles.${work[0]}`
+    : 'maintenance.brakeRecordGeneric';
+}
+
 export interface MaintenanceRecord {
   id: number;
   vehicleId: number;
   category: MaintenanceCategory;
   /** Oil-change details; only present for `oil` records that have them. */
   oil: OilDetails | null;
+  /** Brake-job details; only present for `brakes` records that have them. */
+  brakes: BrakeDetails | null;
   /** ISO-8601 UTC — when the maintenance was performed. */
   performedAt: string;
   /** Canonical odometer in kilometres, null when not tracked. */
@@ -99,4 +143,9 @@ export interface NewMaintenanceRecord {
    * all-null clears any previously stored oil data.
    */
   oil?: OilDetails | null;
+  /**
+   * Brake-job details for `brakes` records — same contract as {@link oil}:
+   * on update the detail row is replaced with exactly this value.
+   */
+  brakes?: BrakeDetails | null;
 }
