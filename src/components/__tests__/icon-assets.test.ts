@@ -68,7 +68,6 @@ const ICON_NAMES = [
   'settings',
   'oilDrop',
   'oilDropBold',
-  'gear',
   'workshop',
   'workshopBold',
   'document',

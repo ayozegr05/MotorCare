@@ -168,6 +168,58 @@ export const migrations: Migration[] = [
       )`,
     ],
   },
+  {
+    id: 10,
+    name: 'add_maintenance_service_location',
+    statements: [
+      /* Taller is a view over this column, not a category: any record done
+       * at a workshop surfaces under Taller AND under its own category —
+       * same physical row, two filters. Defaults to 'unknown'; the legacy
+       * parts-only at_workshop flag is backfilled below. */
+      `ALTER TABLE maintenance_records
+        ADD COLUMN service_location TEXT NOT NULL DEFAULT 'unknown'
+          CHECK (service_location IN ('own', 'workshop', 'unknown'))`,
+      `UPDATE maintenance_records SET service_location = 'workshop'
+        WHERE category = 'parts' AND at_workshop = 1`,
+      `UPDATE maintenance_records SET service_location = 'own'
+        WHERE category = 'parts' AND at_workshop = 0`,
+    ],
+  },
+  {
+    id: 11,
+    name: 'create_maintenance_part_details',
+    statements: [
+      `CREATE TABLE maintenance_part_details (
+        record_id INTEGER PRIMARY KEY REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        component TEXT,
+        work TEXT CHECK (work IS NULL OR work IN ('change', 'repair', 'inspection'))
+      )`,
+    ],
+  },
+  {
+    id: 12,
+    name: 'rebuild_maintenance_part_details_multi_component',
+    statements: [
+      /* One parts record can cover several components ("bujías y cables")
+       * under a shared work — the table becomes one row per component.
+       * Rebuild keeps existing rows; empty/NULL components (impossible via
+       * the UI, but possible in hand-edited data) are dropped since the
+       * new PK can't carry them. */
+      `CREATE TABLE maintenance_part_details_new (
+        record_id INTEGER NOT NULL REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        component TEXT NOT NULL,
+        work TEXT CHECK (work IS NULL OR work IN ('change', 'repair', 'inspection')),
+        PRIMARY KEY (record_id, component)
+      )`,
+      `INSERT INTO maintenance_part_details_new (record_id, component, work)
+        SELECT record_id, component, work FROM maintenance_part_details
+        WHERE component IS NOT NULL AND TRIM(component) != ''`,
+      `DROP TABLE maintenance_part_details`,
+      `ALTER TABLE maintenance_part_details_new RENAME TO maintenance_part_details`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

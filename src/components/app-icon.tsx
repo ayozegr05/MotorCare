@@ -83,8 +83,18 @@ const SOURCES = {
   export: require('../../assets/images/icons/primary/export.png'),
   /** Gear — Settings screen and its "Más" nav access. */
   settings: require('../../assets/images/icons/primary/settings.png'),
-  /** Same gear art, semantic alias for the Piezas (parts) category. */
-  gear: require('../../assets/images/icons/primary/settings.png'),
+  /** Battery — "Pieza o componente" when the part is a battery. */
+  partBattery: require('../../assets/images/icons/primary/part-battery.png'),
+  /** Spark plug — part icon for spark plugs. */
+  partSparkPlug: require('../../assets/images/icons/primary/part-spark-plug.png'),
+  /** Ignition coil — part icon for coils. */
+  partCoil: require('../../assets/images/icons/primary/part-coil.png'),
+  /** Ignition cable set — part icon for cables. */
+  partCables: require('../../assets/images/icons/primary/part-cables.png'),
+  /** Distributor ("delco") — part icon for distributors. */
+  partDistributor: require('../../assets/images/icons/primary/part-distributor.png'),
+  /** Gear + belt — generic fallback for custom/unknown parts. */
+  partGeneric: require('../../assets/images/icons/primary/part-generic.png'),
 } as const;
 
 export type AppIconName = keyof typeof SOURCES;

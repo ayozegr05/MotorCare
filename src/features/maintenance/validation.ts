@@ -15,15 +15,19 @@ import {
   BRAKE_AXLES,
   BRAKE_WORKS,
   MAINTENANCE_CATEGORIES,
+  PART_WORKS,
   TIRE_POSITIONS,
   TIRE_WORKS,
   type BrakeAxle,
   type BrakeWork,
   type MaintenanceRecord,
   type NewMaintenanceRecord,
+  type PartWork,
+  type ServiceLocation,
   type TirePosition,
   type TireWork,
 } from '@/features/maintenance/types';
+import { isPartComponentKey } from '@/features/maintenance/part-components';
 import type { DistanceUnit } from '@/features/vehicles/types';
 import { convertOdometerText, parseUserNumber, toCanonicalKm } from '@/features/vehicles/units';
 
@@ -41,6 +45,12 @@ export interface MaintenanceFormValues {
    * NULL stays NULL until the user explicitly picks an option).
    */
   atWorkshop: boolean | null;
+  /**
+   * Canonical service location, carried verbatim through the form — the UI
+   * does not expose it yet, so prefilling keeps an existing value intact
+   * on save instead of silently resetting it to 'unknown'.
+   */
+  serviceLocation: ServiceLocation;
   notes: string;
   /** Oil-change fields — only validated when category is `oil`. */
   oilType: string;
@@ -73,6 +83,17 @@ export interface MaintenanceFormValues {
   tirePositions: TirePosition[];
   tireBrand: string;
   tireSize: string;
+  /**
+   * Part-job fields — only validated when category is `parts`.
+   * `partComponents` holds the selected catalog keys plus any custom
+   * free-text parts (at least one entry required); `partCustom` is the
+   * "Otra pieza" input draft, merged into `partComponents` on submit.
+   * `partWork` is the single main work shared by all components
+   * (required). `serviceLocation` is the visible "Dónde se hizo" chips.
+   */
+  partComponents: string[];
+  partCustom: string;
+  partWork: PartWork | null;
 }
 
 export type MaintenanceField = keyof MaintenanceFormValues;
@@ -187,6 +208,31 @@ export function validateMaintenanceInput(
       }
     : null;
 
+  // Part specifics are validated only for parts records; for other
+  // categories the fields are hidden and the output carries `parts: null`.
+  const isParts = values.category === 'parts';
+  let partComponents: string[] = [];
+  let partWork: PartWork | null = null;
+  if (isParts) {
+    // Selected catalog keys + the custom text the user typed — any one of
+    // them satisfies the requirement; duplicates collapse on write.
+    const customText = values.partCustom.trim();
+    partComponents = [
+      ...values.partComponents.map((c) => c.trim()).filter((c) => c !== ''),
+      ...(customText !== '' ? [customText] : []),
+    ];
+    if (partComponents.length === 0) {
+      errors.partComponents = 'required';
+    }
+    if (values.partWork === null) {
+      errors.partWork = 'required';
+    } else if (isMember(values.partWork, PART_WORKS)) {
+      partWork = values.partWork;
+    } else {
+      errors.partWork = 'required';
+    }
+  }
+
   // Oil specifics are validated only for oil records; for other categories
   // the fields are hidden and the output carries `oil: null`.
   const isOil = values.category === 'oil';
@@ -215,6 +261,7 @@ export function validateMaintenanceInput(
       cost,
       provider: normalizeOptional(values.provider),
       atWorkshop: values.category === 'parts' ? values.atWorkshop : null,
+      serviceLocation: values.serviceLocation,
       notes: normalizeOptional(values.notes),
       oil: isOil
         ? {
@@ -230,6 +277,7 @@ export function validateMaintenanceInput(
         : null,
       brakes,
       tires,
+      parts: isParts ? { components: partComponents, work: partWork } : null,
     },
   };
 }
@@ -255,6 +303,7 @@ export function maintenanceRecordToFormValues(
     // Three states preserved verbatim — a stored NULL pre-fills "not
     // specified" instead of collapsing to DIY.
     atWorkshop: record.atWorkshop,
+    serviceLocation: record.serviceLocation,
     notes: record.notes ?? '',
     oilType: record.oil?.oilType ?? '',
     // Carried verbatim so saving preserves any legacy filter reference.
@@ -271,6 +320,13 @@ export function maintenanceRecordToFormValues(
     tirePositions: record.tires?.positions ?? [],
     tireBrand: record.tires?.brand ?? '',
     tireSize: record.tires?.size ?? '',
+    // Catalog keys go back to the chips; stored custom text lands in the
+    // "Otra pieza" input (extras beyond the first join into one draft —
+    // the input only ever produces a single custom part anyway).
+    partComponents: (record.parts?.components ?? []).filter(isPartComponentKey),
+    partCustom:
+      (record.parts?.components ?? []).filter((c) => !isPartComponentKey(c)).join(', ') || '',
+    partWork: record.parts?.work ?? null,
   };
 }
 

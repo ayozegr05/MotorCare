@@ -13,11 +13,14 @@ import type {
   MaintenanceRecord,
   NewMaintenanceRecord,
   OilDetails,
+  PartDetails,
+  PartWork,
+  ServiceLocation,
   TireDetails,
   TirePosition,
   TireWork,
 } from '@/features/maintenance/types';
-import { BRAKE_WORKS, TIRE_POSITIONS, TIRE_WORKS } from '@/features/maintenance/types';
+import { BRAKE_WORKS, PART_WORKS, TIRE_POSITIONS, TIRE_WORKS } from '@/features/maintenance/types';
 
 type BindValue = string | number | null;
 
@@ -39,6 +42,8 @@ interface MaintenanceRow {
   provider: string | null;
   /** Workshop flag; null for non-parts records and pre-migration rows. */
   at_workshop: number | null;
+  /** Canonical service location; null only on pre-migration rows. */
+  service_location: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -58,12 +63,15 @@ interface MaintenanceRow {
 }
 
 const COLUMNS = `id, vehicle_id, category, performed_at, odometer_km, cost,
-  provider, at_workshop, notes, created_at, updated_at,
+  provider, at_workshop, service_location, notes, created_at, updated_at,
   d.oil_type, d.oil_filter, d.oil_filter_included, d.liters,
   b.work AS brake_work, b.axle AS brake_axle,
   t.work AS tire_work, t.positions AS tire_positions, t.brand AS tire_brand,
   t.size AS tire_size`;
 
+/* Part details are one row per component (multi-select), so they can't
+ * ride the main 1:1 joins — {@link loadPartDetails} fetches them in a
+ * second query grouped by record. */
 const JOINS = `LEFT JOIN maintenance_oil_details d ON d.record_id = id
        LEFT JOIN maintenance_brake_details b ON b.record_id = id
        LEFT JOIN maintenance_tire_details t ON t.record_id = id`;
@@ -78,7 +86,32 @@ function parseBrakeWork(raw: string | null): BrakeWork[] {
   return BRAKE_WORKS.filter((work) => known.has(work));
 }
 
-function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
+/**
+ * All part-detail rows for the given records, grouped into
+ * `recordId → PartDetails`. Row order (rowid) preserves the component
+ * selection order the user made in the form.
+ */
+function loadPartDetails(db: MaintenanceDatabase, recordIds: number[]): Map<number, PartDetails> {
+  const parts = new Map<number, PartDetails>();
+  if (recordIds.length === 0) return parts;
+  const rows = db.getAllSync<{ record_id: number; component: string; work: string | null }>(
+    `SELECT record_id, component, work FROM maintenance_part_details
+     WHERE record_id IN (${recordIds.map(() => '?').join(',')})
+     ORDER BY record_id, rowid`,
+    recordIds,
+  );
+  for (const row of rows) {
+    const entry = parts.get(row.record_id) ?? { components: [], work: null };
+    entry.components.push(row.component);
+    if (entry.work === null && row.work !== null) {
+      entry.work = row.work as PartWork;
+    }
+    parts.set(row.record_id, entry);
+  }
+  return parts;
+}
+
+function rowToRecord(row: MaintenanceRow, parts: PartDetails | null = null): MaintenanceRecord {
   const oil: OilDetails | null =
     row.category === 'oil' &&
     ((row.oil_type ?? null) !== null ||
@@ -124,10 +157,12 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
     cost: row.cost,
     provider: row.provider,
     atWorkshop: row.at_workshop == null ? null : row.at_workshop === 1,
+    serviceLocation: (row.service_location as ServiceLocation | null) ?? 'unknown',
     notes: row.notes,
     oil,
     brakes,
     tires,
+    parts: row.category === 'parts' ? parts : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -232,6 +267,41 @@ function writeBrakeDetails(
   }
 }
 
+/**
+ * Detail rows are only written when at least one component is present —
+ * an all-empty parts object means "no part data" and leaves the table
+ * untouched. A work with no component has nowhere to live (component is
+ * part of the PK) and is dropped. Unknown legacy work keys are dropped
+ * on write; read keeps whatever is stored.
+ */
+function hasPartData(parts: PartDetails | null | undefined): parts is PartDetails {
+  return !!parts && parts.components.length > 0;
+}
+
+/**
+ * Same contract as {@link writeOilDetails}: replaces the record's part
+ * details with exactly `parts` — one row per component sharing the work;
+ * non-parts categories always clear the rows.
+ */
+function writePartDetails(
+  db: MaintenanceDatabase,
+  recordId: number,
+  category: MaintenanceRecord['category'],
+  parts: PartDetails | null | undefined,
+): void {
+  db.runSync('DELETE FROM maintenance_part_details WHERE record_id = ?', [recordId]);
+  if (category === 'parts' && hasPartData(parts)) {
+    const work = parts.work !== null && PART_WORKS.includes(parts.work) ? parts.work : null;
+    for (const component of new Set(parts.components)) {
+      db.runSync(
+        `INSERT INTO maintenance_part_details (record_id, component, work)
+         VALUES (?, ?, ?)`,
+        [recordId, component, work],
+      );
+    }
+  }
+}
+
 function writeOilDetails(
   db: MaintenanceDatabase,
   recordId: number,
@@ -284,12 +354,33 @@ function syncVehicleOdometer(
 function toAtWorkshop(
   category: MaintenanceRecord['category'],
   atWorkshop: boolean | null | undefined,
+  serviceLocation: ServiceLocation | undefined,
 ): number | null {
   // parts: 1 = workshop did it, 0 = DIY, null = not specified (a legacy NULL
   // is preserved — only an explicit choice writes 0 or 1). Other categories
-  // always store null: the column carries no meaning for them.
+  // always store null: the column carries no meaning for them. Callers that
+  // speak the new field get it translated back so both columns agree.
   if (category !== 'parts') return null;
-  return atWorkshop === true ? 1 : atWorkshop === false ? 0 : null;
+  if (atWorkshop === true) return 1;
+  if (atWorkshop === false) return 0;
+  return serviceLocation === 'workshop' ? 1 : serviceLocation === 'own' ? 0 : null;
+}
+
+/**
+ * Canonical service_location for a write. `parts` records still arrive
+ * through the legacy atWorkshop flag, which the repository translates so
+ * the form needs no change; every other category takes the explicit value
+ * or defaults to 'unknown'.
+ */
+function toServiceLocation(
+  record: NewMaintenanceRecord | Omit<NewMaintenanceRecord, 'vehicleId'>,
+): ServiceLocation {
+  if (record.category === 'parts') {
+    if (record.atWorkshop === true) return 'workshop';
+    if (record.atWorkshop === false) return 'own';
+    return record.serviceLocation ?? 'unknown';
+  }
+  return record.serviceLocation ?? 'unknown';
 }
 
 /** Records of one vehicle, most recent maintenance first. */
@@ -297,15 +388,18 @@ export function listMaintenanceRecordsForVehicle(
   db: MaintenanceDatabase,
   vehicleId: number,
 ): MaintenanceRecord[] {
-  return db
-    .getAllSync<MaintenanceRow>(
-      `SELECT ${COLUMNS} FROM maintenance_records
-       ${JOINS}
-       WHERE vehicle_id = ?
-       ORDER BY performed_at DESC, id DESC`,
-      [vehicleId],
-    )
-    .map(rowToRecord);
+  const rows = db.getAllSync<MaintenanceRow>(
+    `SELECT ${COLUMNS} FROM maintenance_records
+     ${JOINS}
+     WHERE vehicle_id = ?
+     ORDER BY performed_at DESC, id DESC`,
+    [vehicleId],
+  );
+  const parts = loadPartDetails(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => rowToRecord(row, parts.get(row.id) ?? null));
 }
 
 /** Most recent record of one category for a vehicle; null when none exists. */
@@ -321,7 +415,7 @@ export function getLatestMaintenanceRecordForCategory(
      ORDER BY performed_at DESC, id DESC LIMIT 1`,
     [vehicleId, category],
   );
-  return row ? rowToRecord(row) : null;
+  return row ? rowToRecord(row, loadPartDetails(db, [row.id]).get(row.id) ?? null) : null;
 }
 
 /**
@@ -340,6 +434,24 @@ export function listUsedTireBrands(db: MaintenanceDatabase): string[] {
     .map((row) => row.brand);
 }
 
+/**
+ * Distinct part components ever saved, most-used first — powers the
+ * component autocomplete next to the bundled catalog (values the user
+ * typed win). Catalog keys and free text are returned verbatim; the UI
+ * resolves keys to translated labels.
+ */
+export function listUsedPartComponents(db: MaintenanceDatabase): string[] {
+  return db
+    .getAllSync<{ component: string }>(
+      `SELECT component FROM maintenance_part_details
+       WHERE component IS NOT NULL AND TRIM(component) != ''
+       GROUP BY component
+       ORDER BY COUNT(*) DESC, component ASC`,
+      [],
+    )
+    .map((row) => row.component);
+}
+
 export function getMaintenanceRecordById(
   db: MaintenanceDatabase,
   id: number,
@@ -350,7 +462,7 @@ export function getMaintenanceRecordById(
      WHERE id = ?`,
     [id],
   );
-  return row ? rowToRecord(row) : null;
+  return row ? rowToRecord(row, loadPartDetails(db, [row.id]).get(row.id) ?? null) : null;
 }
 
 export function createMaintenanceRecord(
@@ -365,8 +477,8 @@ export function createMaintenanceRecord(
     const result = db.runSync(
       `INSERT INTO maintenance_records (
         vehicle_id, category, performed_at, odometer_km, cost,
-        provider, at_workshop, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        provider, at_workshop, service_location, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         record.vehicleId,
         record.category,
@@ -374,7 +486,8 @@ export function createMaintenanceRecord(
         record.odometerKm,
         record.cost,
         record.provider,
-        toAtWorkshop(record.category, record.atWorkshop),
+        toAtWorkshop(record.category, record.atWorkshop, record.serviceLocation),
+        toServiceLocation(record),
         record.notes,
         now,
         now,
@@ -383,6 +496,7 @@ export function createMaintenanceRecord(
     writeOilDetails(db, result.lastInsertRowId, record.category, record.oil);
     writeBrakeDetails(db, result.lastInsertRowId, record.category, record.brakes);
     writeTireDetails(db, result.lastInsertRowId, record.category, record.tires);
+    writePartDetails(db, result.lastInsertRowId, record.category, record.parts);
     created = getMaintenanceRecordById(db, result.lastInsertRowId);
     if (created) {
       syncVehicleOdometer(db, created.vehicleId, record.odometerKm, now);
@@ -412,7 +526,8 @@ export function updateMaintenanceRecord(
     db.runSync(
       `UPDATE maintenance_records SET
         category = ?, performed_at = ?, odometer_km = ?, cost = ?,
-        provider = ?, at_workshop = ?, notes = ?, updated_at = ?
+        provider = ?, at_workshop = ?, service_location = ?, notes = ?,
+        updated_at = ?
       WHERE id = ?`,
       [
         record.category,
@@ -420,7 +535,8 @@ export function updateMaintenanceRecord(
         record.odometerKm,
         record.cost,
         record.provider,
-        toAtWorkshop(record.category, record.atWorkshop),
+        toAtWorkshop(record.category, record.atWorkshop, record.serviceLocation),
+        toServiceLocation(record),
         record.notes,
         now,
         id,
@@ -429,6 +545,7 @@ export function updateMaintenanceRecord(
     writeOilDetails(db, id, record.category, record.oil);
     writeBrakeDetails(db, id, record.category, record.brakes);
     writeTireDetails(db, id, record.category, record.tires);
+    writePartDetails(db, id, record.category, record.parts);
     updated = getMaintenanceRecordById(db, id);
     if (updated) {
       syncVehicleOdometer(db, updated.vehicleId, record.odometerKm, now);

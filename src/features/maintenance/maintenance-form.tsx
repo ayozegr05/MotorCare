@@ -7,6 +7,7 @@ import { CalendarPicker } from '@/components/calendar-picker';
 import { filterSuggestions } from '@/components/form-field';
 import {
   MintFieldRow,
+  MintStandaloneInput,
   MintTextArea,
   MintValueButton,
   MintValueInput,
@@ -17,7 +18,18 @@ import { MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constant
 import { getDatabase } from '@/db/database';
 import { BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
 import { OIL_VISCOSITIES } from '@/features/maintenance/oil-viscosities';
-import { listUsedTireBrands } from '@/features/maintenance/repository';
+import {
+  isPartComponentKey,
+  PART_COMPONENT_KEYS,
+  partComponentsIcon,
+  partComponentLabel,
+} from '@/features/maintenance/part-components';
+import {
+  PartComponentChips,
+  PartWorkChips,
+  ServiceLocationChips,
+} from '@/features/maintenance/parts-fields';
+import { listUsedPartComponents, listUsedTireBrands } from '@/features/maintenance/repository';
 import { TIRE_BRANDS } from '@/features/maintenance/tire-brands';
 import { mergeSuggestions } from '@/features/vehicles/vehicle-catalog';
 import {
@@ -74,7 +86,7 @@ const CATEGORY_ICONS: Partial<Record<MaintenanceCategory, AppIconName>> = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   inspection: 'workshop',
   other: 'wrench',
 };
@@ -89,17 +101,6 @@ const SELECTABLE_CATEGORIES: MaintenanceCategory[] = MAINTENANCE_CATEGORIES.filt
   (category) => category !== 'inspection',
 );
 
-/**
- * Workshop choice for `parts` records — a tri-state mapped onto the nullable
- * `atWorkshop` value: workshop → true, self → false, unset → null.
- */
-type WorkshopChoice = 'workshop' | 'self' | 'unset';
-const WORKSHOP_CHOICES: { value: WorkshopChoice; atWorkshop: boolean | null }[] = [
-  { value: 'workshop', atWorkshop: true },
-  { value: 'self', atWorkshop: false },
-  { value: 'unset', atWorkshop: null },
-];
-
 const DEFAULTS: MaintenanceFormValues = {
   category: 'oil',
   performedAt: '',
@@ -107,6 +108,7 @@ const DEFAULTS: MaintenanceFormValues = {
   cost: '',
   provider: '',
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: '',
   oilType: '',
   oilFilter: '',
@@ -118,6 +120,9 @@ const DEFAULTS: MaintenanceFormValues = {
   tirePositions: [],
   tireBrand: '',
   tireSize: '',
+  partComponents: [],
+  partCustom: '',
+  partWork: null,
 };
 
 export function MaintenanceForm({
@@ -143,6 +148,9 @@ export function MaintenanceForm({
   const [oilTypeFocused, setOilTypeFocused] = useState(false);
   const [tireBrandFocused, setTireBrandFocused] = useState(false);
   const [usedTireBrands, setUsedTireBrands] = useState<string[]>([]);
+  const [partComponentFocused, setPartComponentFocused] = useState(false);
+  const [customPartMode, setCustomPartMode] = useState(false);
+  const [usedPartComponents, setUsedPartComponents] = useState<string[]>([]);
   const [odometerFocused, setOdometerFocused] = useState(false);
   const [costFocused, setCostFocused] = useState(false);
   const [litersFocused, setLitersFocused] = useState(false);
@@ -204,6 +212,24 @@ export function MaintenanceForm({
     };
   }, []);
 
+  // Part-component autocomplete: components the user already saved
+  // (most-used first) lead the catalog; a DB failure just leaves the
+  // catalog labels — never blocks the form.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listUsedPartComponents(getDatabase()))
+      .then((components) => {
+        if (!cancelled) setUsedPartComponents(components);
+      })
+      .catch((error) => {
+        console.error('Part-component suggestions could not be loaded', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const oilTypeSuggestions = oilTypeFocused
     ? filterSuggestions([...OIL_VISCOSITIES], values.oilType)
     : [];
@@ -213,6 +239,43 @@ export function MaintenanceForm({
   );
   const tireBrandSuggestions = tireBrandFocused
     ? filterSuggestions(tireBrandCandidates, values.tireBrand)
+    : [];
+
+  /* The "Otra pieza…" input only shows free text — a catalog pick lives in
+   * the chips above, so the input reads empty then (same idea as a tag
+   * field with quick picks). */
+  /* The "Otra pieza" input only opens when its chip is active — a stored
+   * custom value (editing) activates it implicitly. It's additive to the
+   * catalog chips: a record can mix picked parts and one typed part. */
+  const partCustomActive = customPartMode || values.partCustom !== '';
+  /* {label, value} pairs: used components resolve to their display label
+   * but keep the stored value (a catalog key stays a key); catalog labels
+   * not already covered by a used part follow behind. */
+  const partComponentCandidates = useMemo(() => {
+    const seen = new Set<string>();
+    const candidates: { label: string; value: string }[] = [];
+    for (const component of usedPartComponents) {
+      const label = partComponentLabel(component, t);
+      if (!seen.has(label)) {
+        seen.add(label);
+        candidates.push({ label, value: component });
+      }
+    }
+    for (const key of PART_COMPONENT_KEYS) {
+      const label = t(`maintenance.partComponents.${key}`);
+      if (!seen.has(label)) {
+        seen.add(label);
+        candidates.push({ label, value: key });
+      }
+    }
+    return candidates;
+  }, [usedPartComponents, t]);
+  const partComponentSuggestions = partComponentFocused
+    ? partComponentCandidates.filter(
+        (candidate) =>
+          !values.partComponents.includes(candidate.value) &&
+          filterSuggestions([candidate.label], values.partCustom).length > 0,
+      )
     : [];
 
   const submit = async () => {
@@ -370,27 +433,98 @@ export function MaintenanceForm({
     </>
   );
 
-  const workshopRow = (
-    <OptionRow<WorkshopChoice>
-      label={t('maintenance.atWorkshop')}
-      icon={<AppIcon name="workshop" size={18} />}
-      options={WORKSHOP_CHOICES.map((choice) => ({
-        value: choice.value,
-        label: t(`maintenance.atWorkshopChoices.${choice.value}`),
-      }))}
-      selected={
-        WORKSHOP_CHOICES.find((choice) => choice.atWorkshop === values.atWorkshop)?.value ?? 'unset'
-      }
-      onSelect={(choice) =>
-        set('atWorkshop', WORKSHOP_CHOICES.find((c) => c.value === choice)?.atWorkshop ?? null)
-      }
-      error={errorFor('atWorkshop')}
-    />
+  /* Parts order per the approved mockup: Pieza o componente (chips + free
+   * text) → Qué se hizo → Dónde se hizo → Coste → Proveedor / taller. */
+  const partsFields = (
+    <>
+      <View>
+        <View style={styles.notesLabelRow}>
+          <AppIcon
+            name={partComponentsIcon(values.partComponents)}
+            size={28}
+            color={MotorColors.actionDark}
+          />
+          <ThemedText type="default" style={styles.fieldLabel}>
+            {`${t('maintenance.partComponentLabel')}:`}
+          </ThemedText>
+        </View>
+        <PartComponentChips
+          value={values.partComponents}
+          customActive={partCustomActive}
+          onToggle={(key) =>
+            set(
+              'partComponents',
+              values.partComponents.includes(key)
+                ? values.partComponents.filter((k) => k !== key)
+                : [...values.partComponents, key],
+            )
+          }
+          onCustomPress={() => {
+            if (partCustomActive) {
+              setCustomPartMode(false);
+              set('partCustom', '');
+            } else {
+              setCustomPartMode(true);
+            }
+          }}
+        />
+        {partCustomActive ? (
+          <View style={styles.partCustomField}>
+            <MintStandaloneInput
+              value={values.partCustom}
+              onChangeText={(v) => set('partCustom', v)}
+              placeholder={t('maintenance.partComponentPlaceholder')}
+              accessibilityLabel={t('maintenance.partComponentLabel')}
+              onFocus={() => setPartComponentFocused(true)}
+              onBlur={() => setTimeout(() => setPartComponentFocused(false), 150)}
+            />
+            {partComponentSuggestions.length > 0 ? (
+              <View style={styles.suggestionBox}>
+                {partComponentSuggestions.map((item, index) => (
+                  <Pressable
+                    key={item.value}
+                    onPress={() => {
+                      if (isPartComponentKey(item.value)) {
+                        if (!values.partComponents.includes(item.value)) {
+                          set('partComponents', [...values.partComponents, item.value]);
+                        }
+                      } else {
+                        set('partCustom', item.value);
+                      }
+                    }}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [
+                      styles.suggestionRow,
+                      index > 0 && styles.suggestionDivider,
+                      pressed && styles.suggestionPressed,
+                    ]}
+                  >
+                    <ThemedText type="small">{item.label}</ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {fieldErrorText('partComponents')}
+      </View>
+      <View>
+        <PartWorkChips value={values.partWork} onChange={(work) => set('partWork', work)} />
+        {fieldErrorText('partWork')}
+      </View>
+      <ServiceLocationChips
+        value={values.serviceLocation}
+        onChange={(location) => set('serviceLocation', location)}
+      />
+    </>
   );
 
   const providerField = (
     <View>
-      <MintFieldRow icon="workshopBold" label={`${t('maintenance.providerLabel')}:`}>
+      <MintFieldRow
+        icon="workshopBold"
+        label={`${t(values.category === 'parts' ? 'maintenance.provider' : 'maintenance.providerLabel')}:`}
+      >
         <MintValueInput
           value={values.provider}
           onChangeText={(v) => set('provider', v)}
@@ -460,7 +594,9 @@ export function MaintenanceForm({
             <ThemedText type="default" style={styles.heroTitle}>
               {values.category === 'oil'
                 ? t('maintenance.sectionOil')
-                : t(`maintenance.categories.${values.category}`)}
+                : values.category === 'parts'
+                  ? t('maintenance.registerPartTitle')
+                  : t(`maintenance.categories.${values.category}`)}
             </ThemedText>
           </View>
         ) : (
@@ -492,9 +628,16 @@ export function MaintenanceForm({
         {values.category === 'oil' ? oilFields : null}
         {values.category === 'brakes' ? brakesFields : null}
         {values.category === 'tires' ? tiresFields : null}
-        {values.category === 'parts' ? workshopRow : null}
-        {/* Brakes/tires order per the approved mockups: Coste → Proveedor. */}
-        {values.category === 'brakes' || values.category === 'tires' ? (
+        {values.category === 'parts' ? partsFields : null}
+        {values.category === 'parts' ? (
+          /* Parts: "Proveedor / taller" is the workshop's name — it only
+           * appears (above Coste) when the work was done at a workshop. */
+          <>
+            {values.serviceLocation === 'workshop' ? providerField : null}
+            {costField}
+          </>
+        ) : values.category === 'brakes' || values.category === 'tires' ? (
+          /* Brakes/tires order per the approved mockups: Coste → Proveedor. */
           <>
             {costField}
             {providerField}
@@ -600,6 +743,10 @@ const styles = StyleSheet.create({
   fieldError: {
     color: MotorColors.error,
     textAlign: 'right',
+  },
+  /* Air between the component chips and the "Otra pieza" input. */
+  partCustomField: {
+    marginTop: Spacing.two,
   },
   suggestionBox: {
     marginTop: Spacing.one,

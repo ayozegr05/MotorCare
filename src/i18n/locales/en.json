@@ -115,7 +115,7 @@
       "oil": "Oil",
       "brakes": "Brakes",
       "tires": "Tires",
-      "parts": "Parts",
+      "parts": "Other parts",
       "workshop": "Workshop",
       "inspection": "Inspection",
       "other": "Other"
@@ -222,7 +222,55 @@
       "balancing": "balancing"
     },
     "brakeRecordListTitle": "Brake {{works}}",
-    "tireRecordListTitle": "Tire {{works}}"
+    "tireRecordListTitle": "Tire {{works}}",
+    "partComponentLabel": "Part or component",
+    "partComponentPlaceholder": "Other part…",
+    "partComponents": {
+      "battery": "Battery",
+      "sparkPlugs": "Spark plugs",
+      "coil": "Coil",
+      "cables": "Cables",
+      "distributor": "Distributor",
+      "custom": "Other part"
+    },
+    "partComponentNames": {
+      "battery": "battery",
+      "sparkPlugs": "spark plugs",
+      "coil": "coil",
+      "cables": "cables",
+      "distributor": "distributor"
+    },
+    "partWorkLabel": "What was done",
+    "partWorks": {
+      "change": "Change",
+      "repair": "Repair",
+      "inspection": "Inspection"
+    },
+    "partTitles": {
+      "change": "{{component}} change",
+      "repair": "{{component}} repair",
+      "inspection": "{{component}} inspection"
+    },
+    "partTitlesNoComponent": {
+      "change": "Part change",
+      "repair": "Part repair",
+      "inspection": "Part inspection"
+    },
+    "partRecordGeneric": "Part record",
+    "partDetailGeneric": "Other parts maintenance",
+    "newPartTitle": "Log part",
+    "registerPartTitle": "Log part maintenance",
+    "serviceLocationLabel": "Where it was done",
+    "serviceLocations": {
+      "own": "Myself",
+      "workshop": "At a workshop",
+      "unknown": "Not stated"
+    },
+    "workshopHint": "It will also appear in the Taller history.",
+    "vehiclePartsTitle": "Other vehicle parts",
+    "vehiclePartsSubtitle": "Battery, spark plugs and other components",
+    "partsHistoryTitle": "Parts history",
+    "noPartsRecords": "No part records"
   },
   "vehicles": {
     "vehicle": "Vehicle",

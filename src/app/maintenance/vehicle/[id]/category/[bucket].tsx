@@ -22,6 +22,7 @@ import { MaintenanceRecordCard } from '@/features/maintenance/maintenance-record
 import { OilHistoryCard, OilVehicleCard } from '@/features/maintenance/oil-category-cards';
 import { BrakesHistoryCard, BrakesVehicleCard } from '@/features/maintenance/brakes-category-cards';
 import { TiresHistoryCard, TiresVehicleCard } from '@/features/maintenance/tires-category-cards';
+import { PartsHistoryCard, PartsVehicleCard } from '@/features/maintenance/parts-category-cards';
 import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
   filterRecordsByCategory,
@@ -45,7 +46,7 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
   inspection: 'workshop',
 };
@@ -100,7 +101,9 @@ export default function MaintenanceCategoryScreen() {
           ? t('maintenance.brakeRecordGeneric')
           : bucket === 'tires'
             ? t('maintenance.tireRecordGeneric')
-            : t(`maintenance.categories.${bucket}`);
+            : bucket === 'parts'
+              ? t('maintenance.partDetailGeneric')
+              : t(`maintenance.categories.${bucket}`);
 
   return (
     <ThemedView style={styles.container}>
@@ -233,16 +236,39 @@ export default function MaintenanceCategoryScreen() {
                   />
                 </>
               ) : null}
-              {bucket !== 'oil' && bucket !== 'brakes' && bucket !== 'tires' ? (
+              {bucket === 'parts' ? (
+                <>
+                  <PartsVehicleCard
+                    vehicle={vehicle}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=parts`)
+                    }
+                  />
+                  <PartsHistoryCard
+                    records={visibleRecords}
+                    vehicle={vehicle}
+                    language={language}
+                    onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=parts`)
+                    }
+                  />
+                </>
+              ) : null}
+              {bucket !== 'oil' &&
+              bucket !== 'brakes' &&
+              bucket !== 'tires' &&
+              bucket !== 'parts' ? (
                 <Pressable
                   onPress={() =>
                     router.push({
                       pathname: '/maintenance/new',
                       params: {
                         vehicleId: vehicle.id,
-                        ...(bucket !== 'all'
-                          ? { category: bucket === 'workshop' ? 'parts' : bucket }
-                          : {}),
+                        /* Taller is a filter view — no preset category: the
+                         * form's chips let the user pick the category and
+                         * "En taller" so the record lands in both views. */
+                        ...(bucket !== 'all' && bucket !== 'workshop' ? { category: bucket } : {}),
                       },
                     })
                   }
@@ -259,6 +285,7 @@ export default function MaintenanceCategoryScreen() {
               {bucket !== 'oil' &&
               bucket !== 'brakes' &&
               bucket !== 'tires' &&
+              bucket !== 'parts' &&
               visibleRecords.length === 0 ? (
                 <View style={styles.empty}>
                   <View style={styles.emptyIconWrap}>
@@ -268,7 +295,10 @@ export default function MaintenanceCategoryScreen() {
                     {t('maintenance.noRecordsInCategory')}
                   </ThemedText>
                 </View>
-              ) : bucket !== 'oil' && bucket !== 'brakes' && bucket !== 'tires' ? (
+              ) : bucket !== 'oil' &&
+                bucket !== 'brakes' &&
+                bucket !== 'tires' &&
+                bucket !== 'parts' ? (
                 <View style={styles.records}>
                   {visibleRecords.map((record) => (
                     <MaintenanceRecordCard
@@ -285,7 +315,7 @@ export default function MaintenanceCategoryScreen() {
           {vehicle !== null &&
           !loading &&
           !error &&
-          (bucket === 'oil' || bucket === 'brakes' || bucket === 'tires') ? (
+          (bucket === 'oil' || bucket === 'brakes' || bucket === 'tires' || bucket === 'parts') ? (
             <Pressable
               onPress={() =>
                 router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=${bucket}`)

@@ -18,6 +18,16 @@ export const MAINTENANCE_CATEGORIES = ['oil', 'brakes', 'tires', 'parts', 'inspe
 export type MaintenanceCategory = (typeof MAINTENANCE_CATEGORIES)[number] | 'other';
 
 /**
+ * Where the work was performed — shared by every category. `'own'` = DIY,
+ * `'workshop'` = a shop did it, `'unknown'` = never stated. Taller is a
+ * view over this field, not a category: a record done at a workshop shows
+ * under Taller AND under its own category tab — one physical row, two
+ * filters, no duplication.
+ */
+export const SERVICE_LOCATIONS = ['own', 'workshop', 'unknown'] as const;
+export type ServiceLocation = (typeof SERVICE_LOCATIONS)[number];
+
+/**
  * Oil-change specific data, stored in `maintenance_oil_details` (1:1 with the
  * record). Kept off the main table so other categories carry no irrelevant
  * columns; a record with no oil data simply has no detail row.
@@ -139,6 +149,33 @@ export function tireRecordTitleKey(work: TireWork[] | null | undefined): string 
 }
 
 /**
+ * Part-job kinds offered by the "Qué se hizo" single-select. Unlike brakes
+ * and tires (multi-select), a parts record has one main work — the derived
+ * title needs a single verb ("Cambio de batería").
+ */
+export const PART_WORKS = ['change', 'repair', 'inspection'] as const;
+export type PartWork = (typeof PART_WORKS)[number];
+
+/**
+ * Part-job specific data, stored in `maintenance_part_details` — one row
+ * per component so a single record can cover several parts ("bujías y
+ * cables") under a shared work.
+ */
+export interface PartDetails {
+  /**
+   * What was swapped/repaired, in selection order. Each entry is a
+   * canonical catalog key ('battery', 'sparkPlugs'…) when picked from the
+   * suggestions, or the user's own free text ('Alternador') — the UI
+   * resolves keys to translated labels and passes free text through
+   * verbatim.
+   */
+  components: string[];
+  /** The one main work performed, shared by every component; null = not
+   *  recorded. */
+  work: PartWork | null;
+}
+
+/**
  * i18n key for a position set's summary when it matches a common group —
  * all four, the front pair, the rear pair, or front+rear pairs. Returns
  * null for partial mixes, which the UI renders as joined position labels.
@@ -167,6 +204,8 @@ export interface MaintenanceRecord {
   brakes: BrakeDetails | null;
   /** Tire-job details; only present for `tires` records that have them. */
   tires: TireDetails | null;
+  /** Part-job details; only present for `parts` records that have them. */
+  parts: PartDetails | null;
   /** ISO-8601 UTC — when the maintenance was performed. */
   performedAt: string;
   /** Canonical odometer in kilometres, null when not tracked. */
@@ -177,9 +216,16 @@ export interface MaintenanceRecord {
   provider: string | null;
   /**
    * Whether a workshop performed the work (`parts` records only — null means
-   * not recorded, e.g. rows that predate the column).
+   * not recorded, e.g. rows that predate the column). Legacy flag kept in
+   * sync with {@link serviceLocation} by the repository.
    */
   atWorkshop: boolean | null;
+  /**
+   * Where the work was performed — the canonical field behind the Taller
+   * filter. Applies to every category; pre-migration rows and records that
+   * never stated it read `'unknown'`.
+   */
+  serviceLocation: ServiceLocation;
   notes: string | null;
   /** ISO-8601 UTC. */
   createdAt: string;
@@ -197,6 +243,13 @@ export interface NewMaintenanceRecord {
   provider: string | null;
   /** Workshop flag for `parts` records; null/absent for everything else. */
   atWorkshop?: boolean | null;
+  /**
+   * Where the work was performed (canonical field). When absent the
+   * repository derives it: `parts` records map {@link atWorkshop}
+   * (true→workshop, false→own, null→unknown) and everything else defaults
+   * to `'unknown'`.
+   */
+  serviceLocation?: ServiceLocation;
   notes: string | null;
   /**
    * Oil-change details for `oil` records; null/undefined means no details.
@@ -211,4 +264,6 @@ export interface NewMaintenanceRecord {
   brakes?: BrakeDetails | null;
   /** Tire-job details for `tires` records — same contract as {@link oil}. */
   tires?: TireDetails | null;
+  /** Part-job details for `parts` records — same contract as {@link oil}. */
+  parts?: PartDetails | null;
 }

@@ -81,6 +81,39 @@ export function MintValueInput({
   );
 }
 
+/** Standalone left-aligned mint input — full-width box with no label row
+ *  (e.g. the "Otra pieza…" free-text under the parts chips). */
+export function MintStandaloneInput({
+  value,
+  onChangeText,
+  placeholder,
+  accessibilityLabel,
+  onFocus,
+  onBlur,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder?: string;
+  accessibilityLabel?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
+  return (
+    <View style={styles.inputWrap}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={MotorColors.textSecondary}
+        accessibilityLabel={accessibilityLabel}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        style={[styles.input, styles.inputLeft]}
+      />
+    </View>
+  );
+}
+
 /** Mint box that reads like a value but opens a picker on press (e.g. date). */
 export function MintValueButton({
   text,
@@ -167,6 +200,10 @@ const styles = StyleSheet.create({
     fontWeight: 700,
     textAlign: 'right',
     paddingVertical: 0,
+  },
+  inputLeft: {
+    textAlign: 'left',
+    fontWeight: 400,
   },
   unitSuffix: {
     color: MotorColors.textSecondary,

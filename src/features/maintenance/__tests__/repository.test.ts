@@ -5,6 +5,7 @@ import {
   deleteMaintenanceRecord,
   getMaintenanceRecordById,
   listMaintenanceRecordsForVehicle,
+  listUsedPartComponents,
   updateMaintenanceRecord,
   type MaintenanceDatabase,
 } from '@/features/maintenance/repository';
@@ -18,6 +19,8 @@ const recordRow = {
   odometer_km: 45000,
   cost: 89.9,
   provider: 'Taller Norte',
+  at_workshop: null,
+  service_location: 'unknown',
   notes: 'Oil + filter',
   created_at: '2026-01-15T10:00:00.000Z',
   updated_at: '2026-01-15T10:00:00.000Z',
@@ -38,7 +41,10 @@ interface RecordedCall {
   params?: unknown[];
 }
 
-function createFakeDb(rows: Record<string, unknown>[] = [recordRow]) {
+function createFakeDb(
+  rows: Record<string, unknown>[] = [recordRow],
+  partRows: Record<string, unknown>[] = [],
+) {
   const calls: RecordedCall[] = [];
   const db: MaintenanceDatabase = {
     runSync(sql, params) {
@@ -47,6 +53,16 @@ function createFakeDb(rows: Record<string, unknown>[] = [recordRow]) {
     },
     getAllSync(sql, params) {
       calls.push({ sql, params });
+      /* Part details ride a separate query — the 1:N rows can't join the
+       * main SELECT. Queries binding record_ids filter on them; aggregate
+       * queries (listUsedPartComponents) get every row back. */
+      if (sql.includes('maintenance_part_details')) {
+        if (sql.includes('record_id IN')) {
+          const ids = new Set((params ?? []) as number[]);
+          return partRows.filter((r) => ids.has(r.record_id as number)) as never;
+        }
+        return partRows as never;
+      }
       return rows as never;
     },
     getFirstSync(sql, params) {
@@ -114,6 +130,7 @@ describe('createMaintenanceRecord', () => {
       89.9,
       'Taller Norte',
       null,
+      'unknown',
       'Oil + filter',
       '2026-01-15T10:00:00.000Z',
       '2026-01-15T10:00:00.000Z',
@@ -131,7 +148,8 @@ describe('createMaintenanceRecord', () => {
       notes: null,
     });
 
-    expect(calls[0].params?.slice(3, 8)).toEqual([null, null, null, null, null]);
+    expect(calls[0].params?.slice(3, 7)).toEqual([null, null, null, null]);
+    expect(calls[0].params?.[8]).toBeNull();
   });
 });
 
@@ -184,6 +202,191 @@ describe('at_workshop flag', () => {
     const { db } = createFakeDb([{ ...recordRow, category: 'parts', at_workshop: stored }]);
 
     expect(getMaintenanceRecordById(db, 3)?.atWorkshop).toBe(expected);
+  });
+});
+
+describe('service_location', () => {
+  it('translates parts + atWorkshop true/false into workshop/own', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: true });
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: false });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_records'));
+    expect(inserts[0].params?.[7]).toBe('workshop');
+    expect(inserts[0].params?.[6]).toBe(1);
+    expect(inserts[1].params?.[7]).toBe('own');
+    expect(inserts[1].params?.[6]).toBe(0);
+  });
+
+  it('defaults parts + atWorkshop null to unknown', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', atWorkshop: null });
+
+    expect(calls[0].params?.[7]).toBe('unknown');
+  });
+
+  it('stores an explicit serviceLocation for any category', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'oil', serviceLocation: 'workshop' });
+    createMaintenanceRecord(db, { ...newRecord, category: 'brakes', serviceLocation: 'own' });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_records'));
+    expect(inserts[0].params?.[7]).toBe('workshop');
+    expect(inserts[0].params?.[6]).toBeNull(); // at_workshop stays meaningless
+    expect(inserts[1].params?.[7]).toBe('own');
+  });
+
+  it('defaults to unknown when nothing is stated', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'oil' });
+
+    expect(calls[0].params?.[7]).toBe('unknown');
+  });
+
+  it('translates serviceLocation back into at_workshop for parts callers', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', serviceLocation: 'workshop' });
+    createMaintenanceRecord(db, { ...newRecord, category: 'parts', serviceLocation: 'own' });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_records'));
+    expect(inserts[0].params?.[6]).toBe(1);
+    expect(inserts[0].params?.[7]).toBe('workshop');
+    expect(inserts[1].params?.[6]).toBe(0);
+    expect(inserts[1].params?.[7]).toBe('own');
+  });
+
+  it('writes service_location on update too', () => {
+    const { db, calls } = createFakeDb();
+    updateMaintenanceRecord(db, 3, {
+      category: 'brakes',
+      performedAt: '2026-02-01T00:00:00.000Z',
+      odometerKm: 46000,
+      cost: 120,
+      provider: 'Taller Norte',
+      serviceLocation: 'workshop',
+      notes: 'Front pads',
+    });
+
+    const update = calls.find((c) => c.sql.includes('UPDATE maintenance_records'));
+    expect(update?.params?.[6]).toBe('workshop');
+  });
+
+  it.each([
+    ['workshop', 'workshop'],
+    ['own', 'own'],
+    ['unknown', 'unknown'],
+    [null, 'unknown'],
+  ])('maps a stored %s back to serviceLocation %s', (stored, expected) => {
+    const { db } = createFakeDb([{ ...recordRow, service_location: stored }]);
+
+    expect(getMaintenanceRecordById(db, 3)?.serviceLocation).toBe(expected);
+  });
+});
+
+describe('part details', () => {
+  it('writes one row per component sharing the work, inside the transaction', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      category: 'parts',
+      serviceLocation: 'workshop',
+      parts: { components: ['battery'], work: 'change' },
+    });
+
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
+    expect(insert?.params).toEqual([3, 'battery', 'change']);
+    // The main record carries the translated location, not a duplicate row.
+    const recordInsert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_records'));
+    expect(recordInsert?.params?.[7]).toBe('workshop');
+    expect(recordInsert?.params?.[6]).toBe(1); // at_workshop stays in sync
+  });
+
+  it('writes a row per selected component — multi-part records share one work', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      category: 'parts',
+      parts: { components: ['sparkPlugs', 'cables', 'Bobina extra'], work: 'change' },
+    });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
+    expect(inserts.map((c) => c.params)).toEqual([
+      [3, 'sparkPlugs', 'change'],
+      [3, 'cables', 'change'],
+      [3, 'Bobina extra', 'change'],
+    ]);
+  });
+
+  it('clears part details for non-parts categories and never writes one', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      parts: { components: ['battery'], work: 'change' },
+    });
+
+    expect(calls.some((c) => c.sql.includes('DELETE FROM maintenance_part_details'))).toBe(true);
+    expect(calls.some((c) => c.sql.includes('INSERT INTO maintenance_part_details'))).toBe(false);
+  });
+
+  it('writes nothing when no component is picked — work alone has no row', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      category: 'parts',
+      parts: { components: [], work: 'change' },
+    });
+
+    expect(calls.some((c) => c.sql.includes('DELETE FROM maintenance_part_details'))).toBe(true);
+    expect(calls.some((c) => c.sql.includes('INSERT INTO maintenance_part_details'))).toBe(false);
+  });
+
+  it('stores NULL work when the key is not part of the catalog', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      category: 'parts',
+      parts: { components: ['alternator'], work: 'bogus' as never },
+    });
+
+    const insert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
+    expect(insert?.params).toEqual([3, 'alternator', null]);
+  });
+
+  it('maps stored detail rows back to parts, components in order', () => {
+    const { db } = createFakeDb(
+      [{ ...recordRow, category: 'parts' }],
+      [
+        { record_id: 3, component: 'sparkPlugs', work: 'change' },
+        { record_id: 3, component: 'cables', work: 'change' },
+      ],
+    );
+
+    expect(getMaintenanceRecordById(db, 3)?.parts).toEqual({
+      components: ['sparkPlugs', 'cables'],
+      work: 'change',
+    });
+  });
+
+  it('keeps parts null for a legacy parts record with no detail row', () => {
+    const { db } = createFakeDb([{ ...recordRow, category: 'parts' }]);
+
+    expect(getMaintenanceRecordById(db, 3)?.parts).toBeNull();
+  });
+});
+
+describe('listUsedPartComponents', () => {
+  it('queries saved components most-used first', () => {
+    const { db, calls } = createFakeDb(
+      [],
+      [
+        { record_id: 1, component: 'battery' },
+        { record_id: 2, component: 'alternador' },
+      ],
+    );
+
+    expect(listUsedPartComponents(db)).toEqual(['battery', 'alternador']);
+    expect(calls[0].sql).toContain('maintenance_part_details');
+    expect(calls[0].sql).toContain('ORDER BY COUNT(*) DESC');
   });
 });
 
@@ -316,6 +519,7 @@ describe('oil details', () => {
       120,
       null,
       null,
+      'unknown',
       'Front pads',
       expect.any(String),
       3,
@@ -431,6 +635,11 @@ describe('atomic writes', () => {
         brand: string | null;
         size: string | null;
       }[];
+      partDetails?: {
+        record_id: number;
+        component: string;
+        work: string | null;
+      }[];
       vehicles?: VehicleRow[];
     } = {},
     failOn?: 'detailInsert' | 'detailDelete' | 'vehicleUpdate',
@@ -443,6 +652,17 @@ describe('atomic writes', () => {
     const tireDetails = new Map(
       (seed.tireDetails ?? []).map((d) => [d.record_id as number, { ...d }]),
     );
+    /* One map entry per record holding its component rows — the real
+     * table is 1:N since a parts record covers several components. */
+    const partDetails = new Map<
+      number,
+      { record_id: number; component: string; work: string | null }[]
+    >();
+    for (const d of seed.partDetails ?? []) {
+      const rows = partDetails.get(d.record_id) ?? [];
+      rows.push({ ...d });
+      partDetails.set(d.record_id, rows);
+    }
     const vehicles = new Map((seed.vehicles ?? []).map((v) => [v.id, { ...v }]));
     let nextId = Math.max(0, ...records.keys()) + 1;
 
@@ -452,6 +672,9 @@ describe('atomic writes', () => {
         const detailsSnapshot = new Map(details);
         const brakeDetailsSnapshot = new Map(brakeDetails);
         const tireDetailsSnapshot = new Map(tireDetails);
+        const partDetailsSnapshot = new Map(
+          [...partDetails.entries()].map(([k, v]) => [k, v.map((r) => ({ ...r }))]),
+        );
         const vehiclesSnapshot = new Map(vehicles);
         try {
           task();
@@ -465,6 +688,8 @@ describe('atomic writes', () => {
           brakeDetailsSnapshot.forEach((v, k) => brakeDetails.set(k, v));
           tireDetails.clear();
           tireDetailsSnapshot.forEach((v, k) => tireDetails.set(k, v));
+          partDetails.clear();
+          partDetailsSnapshot.forEach((v, k) => partDetails.set(k, v));
           vehicles.clear();
           vehiclesSnapshot.forEach((v, k) => vehicles.set(k, v));
           throw error;
@@ -482,9 +707,10 @@ describe('atomic writes', () => {
             cost: params[4],
             provider: params[5],
             at_workshop: params[6],
-            notes: params[7],
-            created_at: params[8],
-            updated_at: params[9],
+            service_location: params[7],
+            notes: params[8],
+            created_at: params[9],
+            updated_at: params[10],
           });
           return { lastInsertRowId: id };
         }
@@ -502,8 +728,9 @@ describe('atomic writes', () => {
               cost: params[3],
               provider: params[4],
               at_workshop: params[5],
-              notes: params[6],
-              updated_at: params[7],
+              service_location: params[6],
+              notes: params[7],
+              updated_at: params[8],
             });
           }
           return { lastInsertRowId: id };
@@ -554,6 +781,20 @@ describe('atomic writes', () => {
           });
           return { lastInsertRowId: 1 };
         }
+        if (sql.includes('DELETE FROM maintenance_part_details')) {
+          partDetails.delete(params[0] as number);
+          return { lastInsertRowId: 0 };
+        }
+        if (sql.includes('INSERT INTO maintenance_part_details')) {
+          const rows = partDetails.get(params[0] as number) ?? [];
+          rows.push({
+            record_id: params[0] as number,
+            component: params[1] as string,
+            work: params[2] as string | null,
+          });
+          partDetails.set(params[0] as number, rows);
+          return { lastInsertRowId: 1 };
+        }
         if (sql.includes('UPDATE vehicles')) {
           if (failOn === 'vehicleUpdate') {
             throw new Error('vehicle update failed');
@@ -570,7 +811,15 @@ describe('atomic writes', () => {
         }
         throw new Error(`unexpected SQL: ${sql}`);
       },
-      getAllSync: () => [...records.values()] as never,
+      getAllSync(sql, params) {
+        /* The part-details side query: rows whose record_id is bound in
+         * the IN list, in insertion order (rowid). */
+        if (sql.includes('maintenance_part_details')) {
+          const ids = new Set((params ?? []) as number[]);
+          return [...partDetails.values()].flat().filter((r) => ids.has(r.record_id)) as never;
+        }
+        return [...records.values()] as never;
+      },
       getFirstSync(_sql, params) {
         const row = records.get(params[0] as number);
         if (!row) {
@@ -594,7 +843,7 @@ describe('atomic writes', () => {
         } as never;
       },
     };
-    return { db, records, details, brakeDetails, tireDetails, vehicles };
+    return { db, records, details, brakeDetails, tireDetails, partDetails, vehicles };
   }
 
   const storedOilRow = { ...recordRow, category: 'oil' };

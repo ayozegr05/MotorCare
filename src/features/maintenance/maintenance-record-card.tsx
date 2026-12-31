@@ -6,6 +6,11 @@ import { ChevronIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
 import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
+import {
+  brakeRecordTitle,
+  partRecordTitle,
+  tireRecordTitle,
+} from '@/features/maintenance/record-titles';
 import type { MaintenanceRecord } from '@/features/maintenance/types';
 import { formatDistance } from '@/features/vehicles/units';
 import type { Vehicle } from '@/features/vehicles/types';
@@ -26,7 +31,7 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
   inspection: 'workshop',
 };
@@ -43,6 +48,19 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
 
   const bucket = recordBucket(record);
   const iconName = BUCKET_ICONS[bucket] ?? 'wrench';
+
+  /* Derived title when the record carries structured details — the Taller
+   * view lists records from every category, so each row must name the
+   * actual job ("Cambio de pastillas", "Cambio de batería"), not just the
+   * bucket it was found under. */
+  const title =
+    record.category === 'brakes'
+      ? brakeRecordTitle(record.brakes?.work, t)
+      : record.category === 'tires'
+        ? tireRecordTitle(record.tires?.work, t)
+        : record.category === 'parts'
+          ? partRecordTitle(record.parts, t)
+          : t(`maintenance.categories.${record.category}`);
 
   const dateLabel = formatCalendarDate(record.performedAt, language);
   const odometerLabel =
@@ -79,7 +97,7 @@ export function MaintenanceRecordCard({ record, vehicle, onPress }: MaintenanceR
       <View style={styles.divider} />
       <View style={styles.info}>
         <ThemedText type="default" style={styles.title} numberOfLines={1}>
-          {t(`maintenance.categories.${bucket}`)}
+          {title}
         </ThemedText>
         <View style={styles.metaRow}>
           <AppIcon name="calendar" size={14} color={MotorColors.textSecondary} />

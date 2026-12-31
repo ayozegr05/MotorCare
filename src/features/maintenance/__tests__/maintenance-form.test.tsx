@@ -160,47 +160,59 @@ describe('MaintenanceForm oilFilter checkbox', () => {
   });
 });
 
-describe('MaintenanceForm atWorkshop tri-state', () => {
-  const partsBase: Partial<MaintenanceFormValues> = { ...BASE, category: 'parts' };
+describe('MaintenanceForm service location (parts)', () => {
+  const partsBase: Partial<MaintenanceFormValues> = {
+    ...BASE,
+    category: 'parts',
+    partComponents: ['battery'],
+    partCustom: '',
+    partWork: 'change',
+  };
 
-  it('defaults to "Sin indicar" on create and persists null', async () => {
+  it('offers only own/workshop chips — no pick persists unknown', async () => {
     const { renderer, onSubmit } = await render({ initial: partsBase });
-    const unset = pressableWithText(renderer, 'Sin indicar');
-    expect(unset?.props.accessibilityState?.selected).toBe(true);
+    expect(pressableWithText(renderer, 'Sin indicar')).toBeUndefined();
+    expect(pressableWithText(renderer, 'Por mi cuenta')?.props.accessibilityState?.selected).toBe(
+      false,
+    );
+    expect(pressableWithText(renderer, 'En taller')?.props.accessibilityState?.selected).toBe(
+      false,
+    );
     await submit(renderer);
-    expect(onSubmit.mock.calls[0][0].atWorkshop).toBeNull();
+    const data = onSubmit.mock.calls[0][0];
+    expect(data.serviceLocation).toBe('unknown');
+    expect(data.parts).toEqual({ components: ['battery'], work: 'change' });
   });
 
-  it('persists true after picking "En taller"', async () => {
+  it('persists workshop after picking "En taller"', async () => {
     const { renderer, onSubmit } = await render({ initial: partsBase });
     press(renderer, 'En taller');
     await submit(renderer);
-    expect(onSubmit.mock.calls[0][0].atWorkshop).toBe(true);
+    expect(onSubmit.mock.calls[0][0].serviceLocation).toBe('workshop');
   });
 
-  it('persists false after picking "Por cuenta propia"', async () => {
+  it('persists own after picking "Por mi cuenta"', async () => {
     const { renderer, onSubmit } = await render({ initial: partsBase });
-    press(renderer, 'Por cuenta propia');
+    press(renderer, 'Por mi cuenta');
     await submit(renderer);
-    expect(onSubmit.mock.calls[0][0].atWorkshop).toBe(false);
+    expect(onSubmit.mock.calls[0][0].serviceLocation).toBe('own');
   });
 
-  it('keeps a stored NULL when other fields change without touching the choice', async () => {
+  it('keeps a stored location when other fields change without touching the chips', async () => {
     const { renderer, onSubmit } = await render({
-      initial: { ...partsBase, atWorkshop: null },
+      initial: { ...partsBase, serviceLocation: 'workshop' as const },
     });
     typeInto(renderer, 'Coste', '42');
     await submit(renderer);
-    expect(onSubmit.mock.calls[0][0].atWorkshop).toBeNull();
+    expect(onSubmit.mock.calls[0][0].serviceLocation).toBe('workshop');
   });
 
-  it('keeps a stored false when other fields change without touching the choice', async () => {
+  it('blocks the submit when no component is picked', async () => {
     const { renderer, onSubmit } = await render({
-      initial: { ...partsBase, atWorkshop: false },
+      initial: { ...partsBase, partComponents: [] },
     });
-    typeInto(renderer, 'Coste', '42');
     await submit(renderer);
-    expect(onSubmit.mock.calls[0][0].atWorkshop).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 

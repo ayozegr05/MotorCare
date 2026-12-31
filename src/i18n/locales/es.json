@@ -115,7 +115,7 @@
       "oil": "Aceite",
       "brakes": "Frenos",
       "tires": "Neumáticos",
-      "parts": "Piezas",
+      "parts": "Otras piezas",
       "workshop": "Taller",
       "inspection": "Inspección",
       "other": "Otro"
@@ -222,7 +222,55 @@
       "balancing": "equilibrado"
     },
     "brakeRecordListTitle": "{{works}} de frenos",
-    "tireRecordListTitle": "{{works}} de neumáticos"
+    "tireRecordListTitle": "{{works}} de neumáticos",
+    "partComponentLabel": "Pieza o componente",
+    "partComponentPlaceholder": "Otra pieza…",
+    "partComponents": {
+      "battery": "Batería",
+      "sparkPlugs": "Bujías",
+      "coil": "Bobina",
+      "cables": "Cables",
+      "distributor": "Delco",
+      "custom": "Otra pieza"
+    },
+    "partComponentNames": {
+      "battery": "batería",
+      "sparkPlugs": "bujías",
+      "coil": "bobina",
+      "cables": "cables",
+      "distributor": "delco"
+    },
+    "partWorkLabel": "Qué se hizo",
+    "partWorks": {
+      "change": "Cambio",
+      "repair": "Reparación",
+      "inspection": "Inspección"
+    },
+    "partTitles": {
+      "change": "Cambio de {{component}}",
+      "repair": "Reparación de {{component}}",
+      "inspection": "Inspección de {{component}}"
+    },
+    "partTitlesNoComponent": {
+      "change": "Cambio de pieza",
+      "repair": "Reparación de pieza",
+      "inspection": "Inspección de pieza"
+    },
+    "partRecordGeneric": "Registro de pieza",
+    "partDetailGeneric": "Mantenimiento de otras piezas",
+    "newPartTitle": "Registrar pieza",
+    "registerPartTitle": "Registrar mantenimiento de pieza",
+    "serviceLocationLabel": "Dónde se hizo",
+    "serviceLocations": {
+      "own": "Por mi cuenta",
+      "workshop": "En taller",
+      "unknown": "Sin indicar"
+    },
+    "workshopHint": "También aparecerá en el historial de Taller.",
+    "vehiclePartsTitle": "Otras piezas del vehículo",
+    "vehiclePartsSubtitle": "Batería, bujías y otros componentes",
+    "partsHistoryTitle": "Historial de piezas",
+    "noPartsRecords": "Sin registros de piezas"
   },
   "vehicles": {
     "vehicle": "Vehículo",

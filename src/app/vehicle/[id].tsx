@@ -45,12 +45,12 @@ import { formatCalendarDateShort, localCalendarDate } from '@/lib/format';
 
 /** Approved primary icon per record bucket (record rows). */
 const BUCKET_ICONS: Partial<
-  Record<RecordBucket, 'oil' | 'brakes' | 'tires' | 'gear' | 'workshop'>
+  Record<RecordBucket, 'oil' | 'brakes' | 'tires' | 'partGeneric' | 'workshop'>
 > = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
   inspection: 'workshop',
 };
@@ -61,12 +61,12 @@ const BUCKET_ICONS: Partial<
  * Exactly the five approved tabs; legacy buckets get no icon here.
  */
 const TAB_ICONS: Partial<
-  Record<RecordBucket, 'oilDrop' | 'brakes' | 'tires' | 'gear' | 'workshop'>
+  Record<RecordBucket, 'oilDrop' | 'brakes' | 'tires' | 'partGeneric' | 'workshop'>
 > = {
   oil: 'oilDrop',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
 };
 

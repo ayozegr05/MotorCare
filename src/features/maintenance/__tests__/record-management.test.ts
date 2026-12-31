@@ -69,10 +69,12 @@ const record: MaintenanceRecord = {
   cost: 89.9,
   provider: 'Taller Norte',
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: 'Cambio 5W-30',
   oil: null,
   brakes: null,
   tires: null,
+  parts: null,
   createdAt: '2026-01-15T10:00:00.000Z',
   updatedAt: '2026-01-15T10:00:00.000Z',
 };
@@ -172,11 +174,15 @@ describe('maintenanceRecordToFormValues', () => {
       provider: 'Taller Norte',
       // A stored NULL pre-fills "not specified" — never collapses to DIY.
       atWorkshop: null,
+      serviceLocation: 'unknown',
       notes: 'Cambio 5W-30',
       oilType: '',
       oilFilter: '',
       oilFilterIncluded: false,
       oilLiters: '',
+      partComponents: [],
+      partCustom: '',
+      partWork: null,
       brakeWork: [],
       brakeAxle: null,
       tireWork: [],
@@ -200,6 +206,7 @@ describe('maintenanceRecordToFormValues', () => {
       oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
       brakes: null,
       tires: null,
+      parts: null,
     };
 
     const values = maintenanceRecordToFormValues(oilRecord, 'km');

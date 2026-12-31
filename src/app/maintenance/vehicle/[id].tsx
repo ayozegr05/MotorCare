@@ -33,12 +33,12 @@ import type { AppLanguage } from '@/i18n';
 import { formatCalendarDate, localCalendarDate } from '@/lib/format';
 
 const BUCKET_ICONS: Partial<
-  Record<RecordBucket, 'oil' | 'brakes' | 'tires' | 'gear' | 'workshop'>
+  Record<RecordBucket, 'oil' | 'brakes' | 'tires' | 'partGeneric' | 'workshop'>
 > = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
   inspection: 'workshop',
 };

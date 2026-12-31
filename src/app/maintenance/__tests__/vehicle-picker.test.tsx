@@ -84,11 +84,13 @@ const oilRecord: MaintenanceRecord = {
   oil: { oilType: '5W-30', oilFilter: null, oilFilterIncluded: true, liters: null },
   brakes: null,
   tires: null,
+  parts: null,
   performedAt: '2025-12-20',
   odometerKm: 160180,
   cost: null,
   provider: null,
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: null,
   createdAt: '2025-12-20T00:00:00.000Z',
   updatedAt: '2025-12-20T00:00:00.000Z',
@@ -332,7 +334,7 @@ describe('VehicleMaintenanceScreen — contextual history', () => {
     const renderer = await render(createElement(VehicleMaintenanceScreen));
     const texts = allTexts(renderer);
     expect(texts).toContain('Categorías de mantenimiento');
-    for (const label of ['Aceite', 'Frenos', 'Neumáticos', 'Piezas', 'Taller']) {
+    for (const label of ['Aceite', 'Frenos', 'Neumáticos', 'Otras piezas', 'Taller']) {
       expect(texts).toContain(label);
     }
     // Empty categories show "Sin registros"; oil shows its latest record meta.
@@ -484,15 +486,17 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     expect(texts).toContain('Sin registros de frenos');
   });
 
-  it('keeps workshop separate from parts via atWorkshop', async () => {
+  it('shows a workshop-done parts record under both Taller and Piezas', async () => {
     const workshopRecord: MaintenanceRecord = {
       ...oilRecord,
       id: 9,
       category: 'parts',
       atWorkshop: true,
+      serviceLocation: 'workshop',
       oil: null,
       brakes: null,
       tires: null,
+      parts: null,
     };
     mockMaintenanceState = {
       vehicle: seat,
@@ -506,9 +510,13 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0].props.record.id).toBe(9);
 
+    // Buckets are views, not a partition: the same physical row also lists
+    // under Piezas — no duplicated record is ever created.
     mockParams = { id: '7', bucket: 'parts' };
     const partsRenderer = await render(createElement(MaintenanceCategoryScreen));
-    expect(recordCards(partsRenderer)).toHaveLength(0);
+    const partsCards = recordCards(partsRenderer);
+    expect(partsCards).toHaveLength(1);
+    expect(partsCards[0].props.record.id).toBe(9);
   });
 
   it('renders the full history for bucket "all"', async () => {

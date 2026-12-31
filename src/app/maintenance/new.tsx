@@ -77,11 +77,13 @@ export default function NewMaintenanceScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
-          title={t('maintenance.newTitle')}
+          title={
+            lockedCategory === 'parts' ? t('maintenance.newPartTitle') : t('maintenance.newTitle')
+          }
           variant="compact"
           subtitle={
             vehicle
-              ? `${lockedCategory === 'brakes' || lockedCategory === 'tires' ? `${t(`maintenance.categories.${lockedCategory}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              ? `${lockedCategory === 'brakes' || lockedCategory === 'tires' || lockedCategory === 'parts' ? `${t(`maintenance.categories.${lockedCategory}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
               : undefined
           }
           subtitleTrailing={

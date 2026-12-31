@@ -16,6 +16,7 @@ const validForm: MaintenanceFormValues = {
   cost: '89.90',
   provider: 'Taller Norte',
   atWorkshop: false,
+  serviceLocation: 'unknown',
   notes: 'Oil + filter',
   oilType: '',
   oilFilter: '',
@@ -27,6 +28,9 @@ const validForm: MaintenanceFormValues = {
   tirePositions: [],
   tireBrand: '',
   tireSize: '',
+  partComponents: [],
+  partCustom: '',
+  partWork: null,
 };
 
 afterEach(() => {
@@ -66,10 +70,12 @@ describe('validateMaintenanceInput', () => {
         cost: 89.9,
         provider: 'Taller Norte',
         atWorkshop: null,
+        serviceLocation: 'unknown',
         notes: 'Oil + filter',
         oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
         brakes: null,
         tires: null,
+        parts: null,
       },
     });
   });
@@ -90,6 +96,7 @@ describe('validateMaintenanceInput', () => {
         cost: '',
         provider: '',
         atWorkshop: false,
+        serviceLocation: 'unknown',
         notes: '',
         oilType: '',
         oilFilter: '',
@@ -101,6 +108,9 @@ describe('validateMaintenanceInput', () => {
         tirePositions: [],
         tireBrand: '',
         tireSize: '',
+        partComponents: [],
+        partCustom: '',
+        partWork: null,
       },
       7,
       'km',
@@ -238,7 +248,13 @@ describe('validateMaintenanceInput', () => {
     [null, null],
   ])('parts records keep the explicit atWorkshop state %s as %s', (input, expected) => {
     const result = validateMaintenanceInput(
-      { ...validForm, category: 'parts', atWorkshop: input },
+      {
+        ...validForm,
+        category: 'parts',
+        atWorkshop: input,
+        partComponents: ['battery'],
+        partWork: 'change',
+      },
       7,
       'km',
     );
@@ -267,6 +283,7 @@ describe('validateMaintenanceInput', () => {
         cost: '-1',
         provider: '',
         atWorkshop: false,
+        serviceLocation: 'unknown',
         notes: '',
         oilType: '',
         oilFilter: '',
@@ -278,6 +295,9 @@ describe('validateMaintenanceInput', () => {
         tirePositions: [],
         tireBrand: '',
         tireSize: '',
+        partComponents: [],
+        partCustom: '',
+        partWork: null,
       },
       7,
       'km',
@@ -293,6 +313,65 @@ describe('validateMaintenanceInput', () => {
       },
     });
   });
+
+  it('requires the component and the work for parts records', () => {
+    const result = validateMaintenanceInput(
+      { ...validForm, category: 'parts', partComponents: [], partWork: null },
+      7,
+      'km',
+    );
+
+    expect(result).toEqual({
+      success: false,
+      errors: { partComponents: 'required', partWork: 'required' },
+    });
+  });
+
+  it('produces parts details with the selected location', () => {
+    const result = validateMaintenanceInput(
+      {
+        ...validForm,
+        category: 'parts',
+        partComponents: ['battery'],
+        partWork: 'change',
+        serviceLocation: 'workshop',
+      },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.parts).toEqual({ components: ['battery'], work: 'change' });
+    expect(result.data.serviceLocation).toBe('workshop');
+  });
+
+  it('keeps a custom part component verbatim', () => {
+    const result = validateMaintenanceInput(
+      {
+        ...validForm,
+        category: 'parts',
+        partCustom: '  Alternador Bosch  ',
+        partComponents: [],
+        partWork: 'repair',
+      },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.parts?.components).toEqual(['Alternador Bosch']);
+  });
+
+  it('drops part details for non-parts categories', () => {
+    const result = validateMaintenanceInput(
+      { ...validForm, category: 'oil', partComponents: ['battery'], partWork: 'change' },
+      7,
+      'km',
+    );
+
+    if (!result.success) throw new Error('fixture should be valid');
+    expect(result.data.parts).toBeNull();
+  });
 });
 
 describe('maintenanceRecordToFormValues', () => {
@@ -305,10 +384,12 @@ describe('maintenanceRecordToFormValues', () => {
     cost: 89.9,
     provider: 'Taller Norte',
     atWorkshop: null,
+    serviceLocation: 'unknown',
     notes: 'Oil + filter',
     oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
     brakes: null,
     tires: null,
+    parts: null,
     createdAt: '2026-01-15T10:00:00.000Z',
     updatedAt: '2026-01-15T10:00:00.000Z',
   };
@@ -373,10 +454,12 @@ describe('submitMaintenanceForm', () => {
       cost: 89.9,
       provider: 'Taller Norte',
       atWorkshop: null,
+      serviceLocation: 'unknown',
       notes: 'Oil + filter',
       oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
       brakes: null,
       tires: null,
+      parts: null,
     });
   });
 

@@ -54,11 +54,13 @@ const oilRecord: MaintenanceRecord = {
   oil: { oilType: '5W-30', oilFilter: 'yes', oilFilterIncluded: null, liters: null },
   brakes: null,
   tires: null,
+  parts: null,
   performedAt: '2025-12-20',
   odometerKm: 160180,
   cost: null,
   provider: null,
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: null,
   createdAt: '2025-12-20T00:00:00.000Z',
   updatedAt: '2025-12-20T00:00:00.000Z',
@@ -229,7 +231,7 @@ describe('VehicleDetailScreen', () => {
     expect(texts).toContain('Neumáticos');
     // Exactly the five approved tabs — Piezas plus Taller for workshop-done
     // parts. Legacy inspection gets no tab (it stays in "Todas"/detail/edit).
-    expect(texts).toContain('Piezas');
+    expect(texts).toContain('Otras piezas');
     expect(texts).toContain('Taller');
     expect(texts).not.toContain('Inspección');
     expect(texts).not.toContain('Otro');
@@ -237,7 +239,7 @@ describe('VehicleDetailScreen', () => {
 
   it('renders the five tabs fully labelled with icon + text (no cut labels)', async () => {
     const renderer = await render(createElement(VehicleDetailScreen));
-    for (const label of ['Aceite', 'Frenos', 'Neumáticos', 'Piezas', 'Taller']) {
+    for (const label of ['Aceite', 'Frenos', 'Neumáticos', 'Otras piezas', 'Taller']) {
       const tab = pressableWithText(renderer, label);
       expect(tab).toBeDefined();
       // Icon next to the text: the AppIcon inside the tab renders an Image.
@@ -367,6 +369,7 @@ describe('VehicleDetailScreen', () => {
         oil: { oilType: null, oilFilter: null, oilFilterIncluded: null, liters: null, ...oilPatch },
         brakes: null,
         tires: null,
+        parts: null,
       },
     ];
     const renderer = await render(createElement(VehicleDetailScreen));

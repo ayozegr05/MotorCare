@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
 
+import { partComponentsInlineLabel } from '@/features/maintenance/part-components';
 import {
   brakeRecordTitleKey,
   tireRecordTitleKey,
   type BrakeWork,
+  type PartDetails,
   type TireWork,
 } from '@/features/maintenance/types';
 
@@ -47,4 +49,26 @@ export function tireRecordTitle(work: TireWork[] | null | undefined, t: TFunctio
     });
   }
   return t(tireRecordTitleKey(work));
+}
+
+/**
+ * Parts record title — "Cambio de batería", "Cambio de bujías y cables".
+ * Work + component list compose through per-work keys with a
+ * `{{component}}` placeholder so each language orders the pair its own
+ * way; a missing half falls back to the component names alone or a
+ * generic per-work title; nothing stored at all gives the generic
+ * "Registro de pieza". The first letter is capitalised here because
+ * work names are stored lowercase.
+ */
+export function partRecordTitle(parts: PartDetails | null | undefined, t: TFunction): string {
+  const component = partComponentsInlineLabel(parts?.components, t);
+  const title =
+    parts?.work && component
+      ? t(`maintenance.partTitles.${parts.work}`, { component })
+      : component
+        ? component
+        : parts?.work
+          ? t(`maintenance.partTitlesNoComponent.${parts.work}`)
+          : t('maintenance.partRecordGeneric');
+  return title.charAt(0).toUpperCase() + title.slice(1);
 }

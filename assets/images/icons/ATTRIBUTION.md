@@ -55,3 +55,9 @@ invented.
 | primary/tire-rr.png | derived from project-owner art (coloured wheel, rear-right) | TBD | TBD |
 | primary/car-top.png | project-owner art (top-down car, wheel-position label icon) | TBD | TBD |
 | primary/ruler.png | provided by the project owner (tire size label icon) | TBD | TBD |
+| primary/part-battery.png | provided by the project owner (battery part icon) | TBD | TBD |
+| primary/part-spark-plug.png | provided by the project owner (spark plug part icon) | TBD | TBD |
+| primary/part-coil.png | provided by the project owner (ignition coil part icon) | TBD | TBD |
+| primary/part-cables.png | provided by the project owner (ignition cables part icon) | TBD | TBD |
+| primary/part-distributor.png | provided by the project owner (distributor/delco part icon) | TBD | TBD |
+| primary/part-generic.png | provided by the project owner (generic part icon, gear + belt) | TBD | TBD |

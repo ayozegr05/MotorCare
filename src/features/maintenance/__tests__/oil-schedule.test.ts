@@ -31,10 +31,12 @@ const oilRecord: MaintenanceRecord = {
   cost: null,
   provider: null,
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: null,
   oil: null,
   brakes: null,
   tires: null,
+  parts: null,
   createdAt: '2026-01-01T10:00:00.000Z',
   updatedAt: '2026-01-01T10:00:00.000Z',
 };

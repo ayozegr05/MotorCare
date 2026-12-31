@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon, type AppIconName } from '@/components/app-icon';
 import {
   MintFieldRow,
+  MintStandaloneInput,
   MintTextArea,
   MintValueButton,
   MintValueInput,
@@ -35,12 +36,30 @@ import {
 import { getDatabase } from '@/db/database';
 import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
 import {
+  isPartComponentKey,
+  PART_COMPONENT_KEYS,
+  partComponentLabel,
+  partComponentsIcon,
+  partComponentsIcons,
+  partComponentsLabel,
+} from '@/features/maintenance/part-components';
+import {
+  PartComponentChips,
+  PartWorkChips,
+  ServiceLocationChips,
+} from '@/features/maintenance/parts-fields';
+import {
   deleteMaintenanceRecord,
+  listUsedPartComponents,
   listUsedTireBrands,
   updateMaintenanceRecord,
 } from '@/features/maintenance/repository';
 import { oilFilterIncluded, tirePositionGroupKey } from '@/features/maintenance/types';
-import { brakeRecordTitle, tireRecordTitle } from '@/features/maintenance/record-titles';
+import {
+  brakeRecordTitle,
+  partRecordTitle,
+  tireRecordTitle,
+} from '@/features/maintenance/record-titles';
 import { TIRE_BRANDS } from '@/features/maintenance/tire-brands';
 import { mergeSuggestions } from '@/features/vehicles/vehicle-catalog';
 import { axleIconFor, BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
@@ -69,7 +88,7 @@ const BUCKET_ICONS: Partial<Record<RecordBucket, AppIconName>> = {
   oil: 'oil',
   brakes: 'brakes',
   tires: 'tires',
-  parts: 'gear',
+  parts: 'partGeneric',
   workshop: 'workshop',
   inspection: 'workshop',
 };
@@ -86,6 +105,9 @@ type EditableField =
   | 'tirePositions'
   | 'tireBrand'
   | 'tireSize'
+  | 'partComponents'
+  | 'partWork'
+  | 'serviceLocation'
   | 'cost'
   | 'provider';
 
@@ -96,6 +118,7 @@ const EMPTY_FORM: MaintenanceFormValues = {
   cost: '',
   provider: '',
   atWorkshop: null,
+  serviceLocation: 'unknown',
   notes: '',
   oilType: '',
   oilFilter: '',
@@ -107,6 +130,9 @@ const EMPTY_FORM: MaintenanceFormValues = {
   tirePositions: [],
   tireBrand: '',
   tireSize: '',
+  partComponents: [],
+  partCustom: '',
+  partWork: null,
 };
 
 export default function MaintenanceRecordScreen() {
@@ -126,6 +152,9 @@ export default function MaintenanceRecordScreen() {
   const [litersFocused, setLitersFocused] = useState(false);
   const [tireBrandFocused, setTireBrandFocused] = useState(false);
   const [usedTireBrands, setUsedTireBrands] = useState<string[]>([]);
+  const [partComponentFocused, setPartComponentFocused] = useState(false);
+  const [customPartMode, setCustomPartMode] = useState(false);
+  const [usedPartComponents, setUsedPartComponents] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
@@ -150,12 +179,60 @@ export default function MaintenanceRecordScreen() {
     };
   }, []);
 
+  // Same suggestion plumbing for the "Otra pieza…" field: saved components
+  // (most-used first) lead the catalog labels.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listUsedPartComponents(getDatabase()))
+      .then((components) => {
+        if (!cancelled) setUsedPartComponents(components);
+      })
+      .catch((loadError) => {
+        console.error('Part-component suggestions could not be loaded', loadError);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const tireBrandCandidates = useMemo(
     () => mergeSuggestions(usedTireBrands.map(displayTireBrand), TIRE_BRANDS),
     [usedTireBrands],
   );
   const tireBrandSuggestions = tireBrandFocused
     ? filterSuggestions(tireBrandCandidates, form.tireBrand)
+    : [];
+
+  /* The "Otra pieza" input only opens when its chip is active — a stored
+   * custom value activates it implicitly. It's additive to the catalog
+   * chips: a record can mix picked parts and one typed part. */
+  const partCustomActive = customPartMode || form.partCustom !== '';
+  const partComponentCandidates = useMemo(() => {
+    const seen = new Set<string>();
+    const candidates: { label: string; value: string }[] = [];
+    for (const component of usedPartComponents) {
+      const label = partComponentLabel(component, t);
+      if (!seen.has(label)) {
+        seen.add(label);
+        candidates.push({ label, value: component });
+      }
+    }
+    for (const key of PART_COMPONENT_KEYS) {
+      const label = t(`maintenance.partComponents.${key}`);
+      if (!seen.has(label)) {
+        seen.add(label);
+        candidates.push({ label, value: key });
+      }
+    }
+    return candidates;
+  }, [usedPartComponents, t]);
+  const partComponentSuggestions = partComponentFocused
+    ? partComponentCandidates.filter(
+        (candidate) =>
+          !form.partComponents.includes(candidate.value) &&
+          filterSuggestions([candidate.label], form.partCustom).length > 0,
+      )
     : [];
 
   const dirty = initialForm !== null && JSON.stringify(form) !== JSON.stringify(initialForm);
@@ -176,6 +253,7 @@ export default function MaintenanceRecordScreen() {
     setFieldErrors({});
     setOdometerEdited(false);
     setSaveError(null);
+    setCustomPartMode(false);
     setEditing(true);
   };
 
@@ -247,7 +325,15 @@ export default function MaintenanceRecordScreen() {
   };
 
   const bucket = record ? recordBucket(record) : null;
-  const bucketIcon = bucket ? (BUCKET_ICONS[bucket] ?? 'wrench') : 'wrench';
+  const isParts = record?.category === 'parts';
+  /* A parts record's identity is its component — the hero/badge shows the
+   * part's own icon (battery, spark plug…) even when the job was done at a
+   * workshop and the record also surfaces under Taller. */
+  const bucketIcon = isParts
+    ? partComponentsIcon(record?.parts?.components)
+    : bucket
+      ? (BUCKET_ICONS[bucket] ?? 'wrench')
+      : 'wrench';
   const recordTitle = record
     ? bucket === 'oil'
       ? t('maintenance.sectionOil')
@@ -255,7 +341,9 @@ export default function MaintenanceRecordScreen() {
         ? brakeRecordTitle(record.brakes?.work, t)
         : record.category === 'tires'
           ? tireRecordTitle(record.tires?.work, t)
-          : t(`maintenance.categories.${bucket}`)
+          : record.category === 'parts'
+            ? partRecordTitle(record.parts, t)
+            : t(`maintenance.categories.${bucket}`)
     : '';
   /* Compact fixed headers — derived multi-work titles are far too long for
    * the band. The hero names the works when there are one or two ("Cambio",
@@ -266,8 +354,10 @@ export default function MaintenanceRecordScreen() {
     ? t('maintenance.tireRecordGeneric')
     : isBrakes
       ? t('maintenance.brakeRecordGeneric')
-      : recordTitle;
-  const headerTitle = isTires || isBrakes ? genericTitle : recordTitle;
+      : isParts
+        ? t('maintenance.partDetailGeneric')
+        : recordTitle;
+  const headerTitle = isTires || isBrakes || isParts ? genericTitle : recordTitle;
   const tireWorkLabels = isTires
     ? (record?.tires?.work ?? []).map((work) => t(`maintenance.tireWorks.${work}`))
     : [];
@@ -290,6 +380,9 @@ export default function MaintenanceRecordScreen() {
     | 'tirePositions'
     | 'tireBrand'
     | 'tireSize'
+    | 'partComponents'
+    | 'partWork'
+    | 'serviceLocation'
     | 'cost'
     | 'provider';
   const detailRowIcons: Record<DetailRowIconKey, AppIconName> = {
@@ -303,6 +396,9 @@ export default function MaintenanceRecordScreen() {
     tirePositions: 'carTop',
     tireBrand: 'tires',
     tireSize: 'ruler',
+    partComponents: partComponentsIcon(record?.parts?.components),
+    partWork: 'wrench',
+    serviceLocation: 'workshop',
     cost: 'coinsBold',
     provider: 'workshopBold',
   };
@@ -425,6 +521,34 @@ export default function MaintenanceRecordScreen() {
               },
             ]
           : []),
+        ...(record.category === 'parts'
+          ? [
+              {
+                iconKey: 'partComponents' as DetailRowIconKey,
+                label: t('maintenance.partComponentLabel'),
+                value:
+                  record.parts && record.parts.components.length > 0
+                    ? partComponentsLabel(record.parts.components, t)
+                    : '—',
+                field: 'partComponents' as EditableField,
+                /* Several components render as read chips under the label —
+                 * same stacked layout as tires' "Qué se hizo". */
+                multiline: true,
+              },
+              {
+                iconKey: 'partWork' as DetailRowIconKey,
+                label: t('maintenance.partWorkLabel'),
+                value: record.parts?.work ? t(`maintenance.partWorks.${record.parts.work}`) : '—',
+                field: 'partWork' as EditableField,
+              },
+              {
+                iconKey: 'serviceLocation' as DetailRowIconKey,
+                label: t('maintenance.serviceLocationLabel'),
+                value: t(`maintenance.serviceLocations.${record.serviceLocation}`),
+                field: 'serviceLocation' as EditableField,
+              },
+            ]
+          : []),
         {
           iconKey: 'cost',
           label: t('maintenance.cost'),
@@ -442,15 +566,6 @@ export default function MaintenanceRecordScreen() {
       ]
     : [];
 
-  const workshopLabel =
-    record?.category === 'parts' && record.atWorkshop !== null && record.atWorkshop !== undefined
-      ? t(
-          record.atWorkshop
-            ? 'maintenance.atWorkshopChoices.workshop'
-            : 'maintenance.atWorkshopChoices.self',
-        )
-      : null;
-
   return (
     <ThemedView style={styles.container}>
       {/* In-screen petroleum header per docs/DESIGN.md; stack header off. */}
@@ -461,7 +576,7 @@ export default function MaintenanceRecordScreen() {
           variant="compact"
           subtitle={
             vehicle
-              ? `${record?.category === 'brakes' || record?.category === 'tires' ? `${t(`maintenance.categories.${record.category}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              ? `${record?.category === 'brakes' || record?.category === 'tires' || record?.category === 'parts' ? `${t(`maintenance.categories.${record.category}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
               : undefined
           }
           subtitleTrailing={
@@ -527,14 +642,39 @@ export default function MaintenanceRecordScreen() {
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.card}>
-              {/* Hero — big category badge + record title, centered. */}
-              <View style={[styles.heroBadge, bucket === 'oil' && styles.heroBadgeOil]}>
-                <AppIcon
-                  name={bucketIcon}
-                  size={81}
-                  color={bucket === 'oil' ? MotorColors.warning : MotorColors.petroleum}
-                />
-              </View>
+              {/* Hero — big category badge + record title, centered. A
+               * multi-part record gives each component its own mint badge
+               * in a row — the more there are, the smaller they get so
+               * they always fit one line; a single part keeps the
+               * full-size badge. */}
+              {isParts && record?.parts && record.parts.components.length > 1 ? (
+                <View style={styles.heroBadgeRow}>
+                  {(() => {
+                    const icons = partComponentsIcons(record.parts.components, 6);
+                    /* ≤3 badges stay big; 4+ shrink a bit and the row
+                     * wraps into a second line instead of shrinking
+                     * further. */
+                    const badgeSize = icons.length >= 4 ? 54 : 68;
+                    const iconSize = badgeSize - 6;
+                    return icons.map((icon, index) => (
+                      <View
+                        key={`${icon}-${index}`}
+                        style={[styles.heroBadgeSmall, { width: badgeSize, height: badgeSize }]}
+                      >
+                        <AppIcon name={icon} size={iconSize} color={MotorColors.petroleum} />
+                      </View>
+                    ));
+                  })()}
+                </View>
+              ) : (
+                <View style={[styles.heroBadge, bucket === 'oil' && styles.heroBadgeOil]}>
+                  <AppIcon
+                    name={bucketIcon}
+                    size={81}
+                    color={bucket === 'oil' ? MotorColors.warning : MotorColors.petroleum}
+                  />
+                </View>
+              )}
               <ThemedText type="default" style={styles.heroTitle}>
                 {heroTitle}
               </ThemedText>
@@ -556,6 +696,80 @@ export default function MaintenanceRecordScreen() {
                         value={form.tireWork}
                         onChange={(work) => setField('tireWork', work)}
                       />
+                    ) : editing && row.field === 'partWork' ? (
+                      <PartWorkChips
+                        value={form.partWork}
+                        onChange={(work) => setField('partWork', work)}
+                      />
+                    ) : editing && row.field === 'serviceLocation' ? (
+                      <ServiceLocationChips
+                        value={form.serviceLocation}
+                        onChange={(location) => setField('serviceLocation', location)}
+                      />
+                    ) : editing && row.field === 'partComponents' ? (
+                      <View style={styles.partEditBlock}>
+                        <PartComponentChips
+                          value={form.partComponents}
+                          customActive={partCustomActive}
+                          onToggle={(key) =>
+                            setField(
+                              'partComponents',
+                              form.partComponents.includes(key)
+                                ? form.partComponents.filter((k) => k !== key)
+                                : [...form.partComponents, key],
+                            )
+                          }
+                          onCustomPress={() => {
+                            if (partCustomActive) {
+                              setCustomPartMode(false);
+                              setField('partCustom', '');
+                            } else {
+                              setCustomPartMode(true);
+                            }
+                          }}
+                        />
+                        {partCustomActive ? (
+                          <>
+                            <MintStandaloneInput
+                              value={form.partCustom}
+                              onChangeText={(v) => setField('partCustom', v)}
+                              placeholder={t('maintenance.partComponentPlaceholder')}
+                              accessibilityLabel={row.label}
+                              onFocus={() => setPartComponentFocused(true)}
+                              onBlur={() => setTimeout(() => setPartComponentFocused(false), 150)}
+                            />
+                            {partComponentSuggestions.length > 0 ? (
+                              <View style={styles.suggestionBox}>
+                                {partComponentSuggestions.map((item, index) => (
+                                  <Pressable
+                                    key={item.value}
+                                    onPress={() => {
+                                      if (isPartComponentKey(item.value)) {
+                                        if (!form.partComponents.includes(item.value)) {
+                                          setField('partComponents', [
+                                            ...form.partComponents,
+                                            item.value,
+                                          ]);
+                                        }
+                                      } else {
+                                        setField('partCustom', item.value);
+                                      }
+                                    }}
+                                    accessibilityRole="button"
+                                    style={({ pressed }) => [
+                                      styles.suggestionRow,
+                                      index > 0 && styles.suggestionDivider,
+                                      pressed && styles.suggestionPressed,
+                                    ]}
+                                  >
+                                    <ThemedText type="small">{item.label}</ThemedText>
+                                  </Pressable>
+                                ))}
+                              </View>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </View>
                     ) : editing && row.field === 'tirePositions' ? (
                       <TirePositionSelector
                         value={form.tirePositions}
@@ -602,7 +816,7 @@ export default function MaintenanceRecordScreen() {
                         ) : null}
                       </View>
                     ) : !editing && row.multiline ? (
-                      isTires ? (
+                      isTires || isParts ? (
                         <View style={styles.multiBlock}>
                           <View style={styles.multiLabelRow}>
                             <AppIcon
@@ -620,6 +834,18 @@ export default function MaintenanceRecordScreen() {
                                 <View key={work} style={styles.readChip}>
                                   <ThemedText type="small" style={styles.readChipText}>
                                     {t(`maintenance.tireWorks.${work}`)}
+                                  </ThemedText>
+                                </View>
+                              ))}
+                            </View>
+                          ) : row.field === 'partComponents' &&
+                            record.parts &&
+                            record.parts.components.length > 0 ? (
+                            <View style={styles.readChipRow}>
+                              {record.parts.components.map((component) => (
+                                <View key={component} style={styles.readChip}>
+                                  <ThemedText type="small" style={styles.readChipText}>
+                                    {partComponentLabel(component, t)}
                                   </ThemedText>
                                 </View>
                               ))}
@@ -675,7 +901,7 @@ export default function MaintenanceRecordScreen() {
                                         form[row.field as 'cost' | 'oilLiters'],
                                         language,
                                       )
-                                    : (form[row.field] as string)
+                                    : String(form[row.field] ?? '')
                               }
                               onChangeText={(v) => {
                                 setField(
@@ -756,13 +982,6 @@ export default function MaintenanceRecordScreen() {
                   </View>
                 ) : null
               ) : null}
-              {workshopLabel ? (
-                <View style={styles.filterPill}>
-                  <ThemedText type="smallBold" style={styles.filterPillText} numberOfLines={1}>
-                    {workshopLabel}
-                  </ThemedText>
-                </View>
-              ) : null}
               {editing ? (
                 <View style={styles.notesBlock}>
                   <View style={styles.notesLabel}>
@@ -779,7 +998,7 @@ export default function MaintenanceRecordScreen() {
                   />
                 </View>
               ) : record.notes ? (
-                isTires ? (
+                isTires || isParts ? (
                   <View style={styles.multiBlock}>
                     <View style={styles.multiLabelRow}>
                       <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />
@@ -968,6 +1187,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignSelf: 'center',
   },
+  /* Multi-part hero — one small mint badge per component, centered in a
+   * row under the card title. */
+  heroBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: Spacing.two,
+  },
+  heroBadgeSmall: {
+    borderRadius: Radii.medium,
+    backgroundColor: `${MotorColors.action}1F`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroBadgeOil: {
     backgroundColor: `${MotorColors.warning}26`,
   },
@@ -1032,6 +1267,9 @@ const styles = StyleSheet.create({
   },
   notesBoxText: {
     color: MotorColors.text,
+  },
+  partEditBlock: {
+    gap: Spacing.two,
   },
   suggestionBox: {
     marginTop: Spacing.one,
