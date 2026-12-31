@@ -424,6 +424,13 @@ describe('atomic writes', () => {
       records?: Record<string, unknown>[];
       details?: DetailRow[];
       brakeDetails?: { record_id: number; work: string | null; axle: string | null }[];
+      tireDetails?: {
+        record_id: number;
+        work: string | null;
+        positions: string | null;
+        brand: string | null;
+        size: string | null;
+      }[];
       vehicles?: VehicleRow[];
     } = {},
     failOn?: 'detailInsert' | 'detailDelete' | 'vehicleUpdate',
@@ -433,6 +440,9 @@ describe('atomic writes', () => {
     const brakeDetails = new Map(
       (seed.brakeDetails ?? []).map((d) => [d.record_id as number, { ...d }]),
     );
+    const tireDetails = new Map(
+      (seed.tireDetails ?? []).map((d) => [d.record_id as number, { ...d }]),
+    );
     const vehicles = new Map((seed.vehicles ?? []).map((v) => [v.id, { ...v }]));
     let nextId = Math.max(0, ...records.keys()) + 1;
 
@@ -441,6 +451,7 @@ describe('atomic writes', () => {
         const recordsSnapshot = new Map(records);
         const detailsSnapshot = new Map(details);
         const brakeDetailsSnapshot = new Map(brakeDetails);
+        const tireDetailsSnapshot = new Map(tireDetails);
         const vehiclesSnapshot = new Map(vehicles);
         try {
           task();
@@ -452,6 +463,8 @@ describe('atomic writes', () => {
           detailsSnapshot.forEach((v, k) => details.set(k, v));
           brakeDetails.clear();
           brakeDetailsSnapshot.forEach((v, k) => brakeDetails.set(k, v));
+          tireDetails.clear();
+          tireDetailsSnapshot.forEach((v, k) => tireDetails.set(k, v));
           vehicles.clear();
           vehiclesSnapshot.forEach((v, k) => vehicles.set(k, v));
           throw error;
@@ -527,6 +540,20 @@ describe('atomic writes', () => {
           });
           return { lastInsertRowId: 1 };
         }
+        if (sql.includes('DELETE FROM maintenance_tire_details')) {
+          tireDetails.delete(params[0] as number);
+          return { lastInsertRowId: 0 };
+        }
+        if (sql.includes('INSERT INTO maintenance_tire_details')) {
+          tireDetails.set(params[0] as number, {
+            record_id: params[0] as number,
+            work: params[1] as string | null,
+            positions: params[2] as string | null,
+            brand: params[3] as string | null,
+            size: params[4] as string | null,
+          });
+          return { lastInsertRowId: 1 };
+        }
         if (sql.includes('UPDATE vehicles')) {
           if (failOn === 'vehicleUpdate') {
             throw new Error('vehicle update failed');
@@ -551,6 +578,7 @@ describe('atomic writes', () => {
         }
         const detail = details.get(row.id as number);
         const brakeDetail = brakeDetails.get(row.id as number);
+        const tireDetail = tireDetails.get(row.id as number);
         return {
           ...row,
           oil_type: detail?.oil_type ?? null,
@@ -559,10 +587,14 @@ describe('atomic writes', () => {
           liters: detail?.liters ?? null,
           brake_work: brakeDetail?.work ?? null,
           brake_axle: brakeDetail?.axle ?? null,
+          tire_work: tireDetail?.work ?? null,
+          tire_positions: tireDetail?.positions ?? null,
+          tire_brand: tireDetail?.brand ?? null,
+          tire_size: tireDetail?.size ?? null,
         } as never;
       },
     };
-    return { db, records, details, brakeDetails, vehicles };
+    return { db, records, details, brakeDetails, tireDetails, vehicles };
   }
 
   const storedOilRow = { ...recordRow, category: 'oil' };

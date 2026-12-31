@@ -83,6 +83,7 @@ const oilRecord: MaintenanceRecord = {
   category: 'oil',
   oil: { oilType: '5W-30', oilFilter: null, oilFilterIncluded: true, liters: null },
   brakes: null,
+  tires: null,
   performedAt: '2025-12-20',
   odometerKm: 160180,
   cost: null,
@@ -421,7 +422,7 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     mockParams = { id: '7', bucket: 'oil' };
     const renderer = await render(createElement(MaintenanceCategoryScreen));
     const texts = allTexts(renderer);
-    expect(texts).toContain('Aceite');
+    expect(texts).toContain('Mantenimiento de aceite');
     expect(texts.some((s) => s.startsWith('Seat Ibiza ·'))).toBe(true);
     expect(recordCards(renderer)).toHaveLength(1);
     expect(texts).not.toContain('Sin registros en esta categoría.');
@@ -477,7 +478,7 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     mockParams = { id: '7', bucket: 'brakes' };
     const renderer = await render(createElement(MaintenanceCategoryScreen));
     const texts = allTexts(renderer);
-    expect(texts).toContain('Frenos');
+    expect(texts).toContain('Mantenimiento de frenos');
     expect(recordCards(renderer)).toHaveLength(0);
     // Brakes now has its own category screen with an integrated empty state.
     expect(texts).toContain('Sin registros de frenos');
@@ -491,6 +492,7 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
       atWorkshop: true,
       oil: null,
       brakes: null,
+      tires: null,
     };
     mockMaintenanceState = {
       vehicle: seat,

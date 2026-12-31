@@ -60,7 +60,7 @@ export function ScreenHeader({
           <BackButton onPress={onBack} />
           {leading}
           <View style={styles.compactTexts}>
-            <ThemedText type="smallBold" style={styles.title} numberOfLines={2}>
+            <ThemedText type="smallBold" style={styles.title} numberOfLines={3}>
               {title}
             </ThemedText>
           </View>

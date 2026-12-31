@@ -23,6 +23,10 @@ const validForm: MaintenanceFormValues = {
   oilLiters: '',
   brakeWork: [],
   brakeAxle: null,
+  tireWork: [],
+  tirePositions: [],
+  tireBrand: '',
+  tireSize: '',
 };
 
 afterEach(() => {
@@ -65,6 +69,7 @@ describe('validateMaintenanceInput', () => {
         notes: 'Oil + filter',
         oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
         brakes: null,
+        tires: null,
       },
     });
   });
@@ -92,6 +97,10 @@ describe('validateMaintenanceInput', () => {
         oilLiters: '',
         brakeWork: [],
         brakeAxle: null,
+        tireWork: [],
+        tirePositions: [],
+        tireBrand: '',
+        tireSize: '',
       },
       7,
       'km',
@@ -265,6 +274,10 @@ describe('validateMaintenanceInput', () => {
         oilLiters: '',
         brakeWork: [],
         brakeAxle: null,
+        tireWork: [],
+        tirePositions: [],
+        tireBrand: '',
+        tireSize: '',
       },
       7,
       'km',
@@ -295,6 +308,7 @@ describe('maintenanceRecordToFormValues', () => {
     notes: 'Oil + filter',
     oil: { oilType: '5W-30', oilFilter: 'Bosch P7157', oilFilterIncluded: null, liters: 4.5 },
     brakes: null,
+    tires: null,
     createdAt: '2026-01-15T10:00:00.000Z',
     updatedAt: '2026-01-15T10:00:00.000Z',
   };
@@ -362,6 +376,7 @@ describe('submitMaintenanceForm', () => {
       notes: 'Oil + filter',
       oil: { oilType: null, oilFilter: null, oilFilterIncluded: false, liters: null },
       brakes: null,
+      tires: null,
     });
   });
 

@@ -53,6 +53,7 @@ const oilRecord: MaintenanceRecord = {
   category: 'oil',
   oil: { oilType: '5W-30', oilFilter: 'yes', oilFilterIncluded: null, liters: null },
   brakes: null,
+  tires: null,
   performedAt: '2025-12-20',
   odometerKm: 160180,
   cost: null,
@@ -365,6 +366,7 @@ describe('VehicleDetailScreen', () => {
         ...oilRecord,
         oil: { oilType: null, oilFilter: null, oilFilterIncluded: null, liters: null, ...oilPatch },
         brakes: null,
+        tires: null,
       },
     ];
     const renderer = await render(createElement(VehicleDetailScreen));

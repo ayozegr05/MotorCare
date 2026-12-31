@@ -98,6 +98,65 @@ export function brakeRecordTitleKey(work: BrakeWork[] | null | undefined): strin
     : 'maintenance.brakeRecordGeneric';
 }
 
+/**
+ * Tire-job kinds offered by the "Qué se hizo" multi-select. Canonical
+ * ordering for stored lists and summaries, same contract as BRAKE_WORKS.
+ */
+export const TIRE_WORKS = ['change', 'repair', 'rotation', 'alignment', 'balancing'] as const;
+export type TireWork = (typeof TIRE_WORKS)[number];
+
+/** Wheel positions for the car diagram multi-select, in display order. */
+export const TIRE_POSITIONS = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const;
+export type TirePosition = (typeof TIRE_POSITIONS)[number];
+
+/**
+ * Tire-job specific data, stored in `maintenance_tire_details` (1:1 with
+ * the record), mirroring {@link OilDetails}/{@link BrakeDetails}.
+ */
+export interface TireDetails {
+  /** Work performed, in canonical {@link TIRE_WORKS} order. */
+  work: TireWork[];
+  /**
+   * Wheels the job applied to, in canonical {@link TIRE_POSITIONS} order;
+   * empty = not recorded.
+   */
+  positions: TirePosition[];
+  /** Free-text tire brand/model, e.g. "Michelin Primacy 4". */
+  brand: string | null;
+  /** Free-text tire size, e.g. "195/55 R15". */
+  size: string | null;
+}
+
+/**
+ * i18n key for a tires record's summary title: a single work item names the
+ * job ("Rotación de neumáticos"), several or none fall back to the generic
+ * "Mantenimiento de neumáticos". Keys live under `maintenance.tireTitles.*`.
+ */
+export function tireRecordTitleKey(work: TireWork[] | null | undefined): string {
+  return work && work.length === 1
+    ? `maintenance.tireTitles.${work[0]}`
+    : 'maintenance.tireRecordGeneric';
+}
+
+/**
+ * i18n key for a position set's summary when it matches a common group —
+ * all four, the front pair, the rear pair, or front+rear pairs. Returns
+ * null for partial mixes, which the UI renders as joined position labels.
+ */
+export function tirePositionGroupKey(positions: TirePosition[]): string | null {
+  const has = (p: TirePosition) => positions.includes(p);
+  const front = has('frontLeft') || has('frontRight');
+  const rear = has('rearLeft') || has('rearRight');
+  if (front && rear) {
+    return positions.length === TIRE_POSITIONS.length
+      ? 'maintenance.tirePositionsAll'
+      : 'maintenance.tirePositionsFrontRear';
+  }
+  if (has('frontLeft') && has('frontRight')) return 'maintenance.tirePositionsFront';
+  if (has('rearLeft') && has('rearRight')) return 'maintenance.tirePositionsRear';
+  return null;
+}
+
 export interface MaintenanceRecord {
   id: number;
   vehicleId: number;
@@ -106,6 +165,8 @@ export interface MaintenanceRecord {
   oil: OilDetails | null;
   /** Brake-job details; only present for `brakes` records that have them. */
   brakes: BrakeDetails | null;
+  /** Tire-job details; only present for `tires` records that have them. */
+  tires: TireDetails | null;
   /** ISO-8601 UTC — when the maintenance was performed. */
   performedAt: string;
   /** Canonical odometer in kilometres, null when not tracked. */
@@ -148,4 +209,6 @@ export interface NewMaintenanceRecord {
    * on update the detail row is replaced with exactly this value.
    */
   brakes?: BrakeDetails | null;
+  /** Tire-job details for `tires` records — same contract as {@link oil}. */
+  tires?: TireDetails | null;
 }

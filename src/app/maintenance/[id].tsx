@@ -1,5 +1,5 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -20,6 +20,7 @@ import {
 } from '@/components/mint-field';
 import { CalendarPicker } from '@/components/calendar-picker';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { filterSuggestions } from '@/components/form-field';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -35,10 +36,22 @@ import { getDatabase } from '@/db/database';
 import { recordBucket, type RecordBucket } from '@/features/maintenance/record-filter';
 import {
   deleteMaintenanceRecord,
+  listUsedTireBrands,
   updateMaintenanceRecord,
 } from '@/features/maintenance/repository';
-import { brakeRecordTitleKey, oilFilterIncluded } from '@/features/maintenance/types';
+import { oilFilterIncluded, tirePositionGroupKey } from '@/features/maintenance/types';
+import { brakeRecordTitle, tireRecordTitle } from '@/features/maintenance/record-titles';
+import { TIRE_BRANDS } from '@/features/maintenance/tire-brands';
+import { mergeSuggestions } from '@/features/vehicles/vehicle-catalog';
 import { axleIconFor, BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
+import {
+  TirePositionSelector,
+  TireSizeInput,
+  TireWorkChips,
+  displayTireBrand,
+  displayTireSize,
+  tirePositionsLabel,
+} from '@/features/maintenance/tire-fields';
 import { useMaintenanceRecord } from '@/features/maintenance/use-maintenance';
 import {
   maintenanceRecordToFormValues,
@@ -69,6 +82,10 @@ type EditableField =
   | 'oilLiters'
   | 'brakeWork'
   | 'brakeAxle'
+  | 'tireWork'
+  | 'tirePositions'
+  | 'tireBrand'
+  | 'tireSize'
   | 'cost'
   | 'provider';
 
@@ -86,6 +103,10 @@ const EMPTY_FORM: MaintenanceFormValues = {
   oilLiters: '',
   brakeWork: [],
   brakeAxle: null,
+  tireWork: [],
+  tirePositions: [],
+  tireBrand: '',
+  tireSize: '',
 };
 
 export default function MaintenanceRecordScreen() {
@@ -103,12 +124,39 @@ export default function MaintenanceRecordScreen() {
   const [odometerFocused, setOdometerFocused] = useState(false);
   const [costFocused, setCostFocused] = useState(false);
   const [litersFocused, setLitersFocused] = useState(false);
+  const [tireBrandFocused, setTireBrandFocused] = useState(false);
+  const [usedTireBrands, setUsedTireBrands] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
   const currency = useCurrency();
+
+  // Tire-brand autocomplete for inline editing: brands the user already
+  // saved lead the bundled catalog; a DB failure just leaves the catalog.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listUsedTireBrands(getDatabase()))
+      .then((brands) => {
+        if (!cancelled) setUsedTireBrands(brands);
+      })
+      .catch((loadError) => {
+        console.error('Tire-brand suggestions could not be loaded', loadError);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const tireBrandCandidates = useMemo(
+    () => mergeSuggestions(usedTireBrands.map(displayTireBrand), TIRE_BRANDS),
+    [usedTireBrands],
+  );
+  const tireBrandSuggestions = tireBrandFocused
+    ? filterSuggestions(tireBrandCandidates, form.tireBrand)
+    : [];
 
   const dirty = initialForm !== null && JSON.stringify(form) !== JSON.stringify(initialForm);
 
@@ -204,14 +252,46 @@ export default function MaintenanceRecordScreen() {
     ? bucket === 'oil'
       ? t('maintenance.sectionOil')
       : record.category === 'brakes'
-        ? t(brakeRecordTitleKey(record.brakes?.work))
-        : t(`maintenance.categories.${bucket}`)
+        ? brakeRecordTitle(record.brakes?.work, t)
+        : record.category === 'tires'
+          ? tireRecordTitle(record.tires?.work, t)
+          : t(`maintenance.categories.${bucket}`)
     : '';
+  /* Compact fixed headers — derived multi-work titles are far too long for
+   * the band. The hero names the works when there are one or two ("Cambio",
+   * "Cambio y reparación"); three or more fall back to the generic name. */
+  const isTires = record?.category === 'tires';
+  const isBrakes = record?.category === 'brakes';
+  const genericTitle = isTires
+    ? t('maintenance.tireRecordGeneric')
+    : isBrakes
+      ? t('maintenance.brakeRecordGeneric')
+      : recordTitle;
+  const headerTitle = isTires || isBrakes ? genericTitle : recordTitle;
+  const tireWorkLabels = isTires
+    ? (record?.tires?.work ?? []).map((work) => t(`maintenance.tireWorks.${work}`))
+    : [];
+  const heroTitle = isTires
+    ? tireWorkLabels.length >= 1 && tireWorkLabels.length <= 2
+      ? tireWorkLabels.join(` ${t('common.and')} `)
+      : genericTitle
+    : recordTitle;
 
   /** Label:value rows inside the detail card — real saved values, '—'
    *  for empty optional fields. Oil-only fields appear for oil records. */
   type DetailRowIconKey =
-    'date' | 'odometer' | 'oilType' | 'oilLiters' | 'brakeWork' | 'brakeAxle' | 'cost' | 'provider';
+    | 'date'
+    | 'odometer'
+    | 'oilType'
+    | 'oilLiters'
+    | 'brakeWork'
+    | 'brakeAxle'
+    | 'tireWork'
+    | 'tirePositions'
+    | 'tireBrand'
+    | 'tireSize'
+    | 'cost'
+    | 'provider';
   const detailRowIcons: Record<DetailRowIconKey, AppIconName> = {
     date: 'calendarBold',
     odometer: 'odometer',
@@ -219,6 +299,10 @@ export default function MaintenanceRecordScreen() {
     oilLiters: 'oilDropBold',
     brakeWork: 'brakes',
     brakeAxle: axleIconFor(record?.brakes?.axle ?? null),
+    tireWork: 'wrench',
+    tirePositions: 'carTop',
+    tireBrand: 'tires',
+    tireSize: 'ruler',
     cost: 'coinsBold',
     provider: 'workshopBold',
   };
@@ -231,6 +315,10 @@ export default function MaintenanceRecordScreen() {
     numeric?: boolean;
     /** Unit suffix shown inside the input box in edit mode (L, €, km…). */
     unit?: string;
+    /** Long values (joined work/position lists) render stacked in read
+     *  mode: label line on top, full-width mint box below — never a
+     *  right-aligned column squeezed beside the label. */
+    multiline?: boolean;
   }[] = record
     ? [
         {
@@ -285,6 +373,7 @@ export default function MaintenanceRecordScreen() {
                       .join(' · ')
                   : '—',
                 field: 'brakeWork' as EditableField,
+                multiline: true,
               },
               {
                 iconKey: 'brakeAxle' as DetailRowIconKey,
@@ -294,6 +383,45 @@ export default function MaintenanceRecordScreen() {
                     ? t(`maintenance.brakeAxles.${record.brakes.axle}`)
                     : '—',
                 field: 'brakeAxle' as EditableField,
+              },
+            ]
+          : []),
+        ...(record.category === 'tires'
+          ? [
+              {
+                iconKey: 'tireWork' as DetailRowIconKey,
+                label: t('maintenance.tireWorkLabel'),
+                value: record.tires?.work.length
+                  ? record.tires.work.map((work) => t(`maintenance.tireWorks.${work}`)).join(' · ')
+                  : '—',
+                field: 'tireWork' as EditableField,
+                multiline: true,
+              },
+              {
+                iconKey: 'tirePositions' as DetailRowIconKey,
+                label: t('maintenance.tirePositionsShort'),
+                value: record.tires?.positions.length
+                  ? tirePositionsLabel(record.tires.positions, t)
+                  : '—',
+                field: 'tirePositions' as EditableField,
+                /* Grouped positions ("Los cuatro", "Delanteros y traseros")
+                 * are short enough for the single-line label:value row;
+                 * only arbitrary mixes go to the two-line block. */
+                multiline: Boolean(
+                  record.tires?.positions.length && !tirePositionGroupKey(record.tires.positions),
+                ),
+              },
+              {
+                iconKey: 'tireBrand' as DetailRowIconKey,
+                label: t('maintenance.tireBrandLabel'),
+                value: record.tires?.brand ? displayTireBrand(record.tires.brand) : '—',
+                field: 'tireBrand' as EditableField,
+              },
+              {
+                iconKey: 'tireSize' as DetailRowIconKey,
+                label: t('maintenance.tireSizeLabel'),
+                value: record.tires?.size ? displayTireSize(record.tires.size) : '—',
+                field: 'tireSize' as EditableField,
               },
             ]
           : []),
@@ -329,11 +457,11 @@ export default function MaintenanceRecordScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
-          title={record ? recordTitle : t('maintenance.recordDetail')}
+          title={record ? headerTitle : t('maintenance.recordDetail')}
           variant="compact"
           subtitle={
             vehicle
-              ? `${record?.category === 'brakes' ? `${t('maintenance.categories.brakes')} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              ? `${record?.category === 'brakes' || record?.category === 'tires' ? `${t(`maintenance.categories.${record.category}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
               : undefined
           }
           subtitleTrailing={
@@ -408,7 +536,7 @@ export default function MaintenanceRecordScreen() {
                 />
               </View>
               <ThemedText type="default" style={styles.heroTitle}>
-                {recordTitle}
+                {heroTitle}
               </ThemedText>
               <View style={styles.rowsBlock}>
                 {detailRows.map((row) => (
@@ -423,6 +551,100 @@ export default function MaintenanceRecordScreen() {
                         value={form.brakeAxle}
                         onChange={(axle) => setField('brakeAxle', axle)}
                       />
+                    ) : editing && row.field === 'tireWork' ? (
+                      <TireWorkChips
+                        value={form.tireWork}
+                        onChange={(work) => setField('tireWork', work)}
+                      />
+                    ) : editing && row.field === 'tirePositions' ? (
+                      <TirePositionSelector
+                        value={form.tirePositions}
+                        onChange={(positions) => setField('tirePositions', positions)}
+                      />
+                    ) : editing && row.field === 'tireSize' ? (
+                      <MintFieldRow icon={detailRowIcons[row.iconKey]} label={`${row.label}:`}>
+                        <TireSizeInput
+                          value={form.tireSize}
+                          onChange={(size) => setField('tireSize', size)}
+                          accessibilityLabel={row.label}
+                        />
+                      </MintFieldRow>
+                    ) : editing && row.field === 'tireBrand' ? (
+                      <View>
+                        <MintFieldRow icon={detailRowIcons[row.iconKey]} label={`${row.label}:`}>
+                          <MintValueInput
+                            value={form.tireBrand}
+                            onChangeText={(v) => setField('tireBrand', v)}
+                            accessibilityLabel={row.label}
+                            onFocus={() => setTireBrandFocused(true)}
+                            // Delayed blur: a tap on a suggestion must reach
+                            // the Pressable before the list unmounts.
+                            onBlur={() => setTimeout(() => setTireBrandFocused(false), 150)}
+                          />
+                        </MintFieldRow>
+                        {tireBrandSuggestions.length > 0 ? (
+                          <View style={styles.suggestionBox}>
+                            {tireBrandSuggestions.map((item, index) => (
+                              <Pressable
+                                key={item}
+                                onPress={() => setField('tireBrand', item)}
+                                accessibilityRole="button"
+                                style={({ pressed }) => [
+                                  styles.suggestionRow,
+                                  index > 0 && styles.suggestionDivider,
+                                  pressed && styles.suggestionPressed,
+                                ]}
+                              >
+                                <ThemedText type="small">{item}</ThemedText>
+                              </Pressable>
+                            ))}
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : !editing && row.multiline ? (
+                      isTires ? (
+                        <View style={styles.multiBlock}>
+                          <View style={styles.multiLabelRow}>
+                            <AppIcon
+                              name={detailRowIcons[row.iconKey]}
+                              size={row.iconSize ?? 28}
+                              color={MotorColors.actionDark}
+                            />
+                            <ThemedText type="default" style={styles.detailLabel}>
+                              {`${row.label}:`}
+                            </ThemedText>
+                          </View>
+                          {row.field === 'tireWork' && record.tires ? (
+                            <View style={styles.readChipRow}>
+                              {record.tires.work.map((work) => (
+                                <View key={work} style={styles.readChip}>
+                                  <ThemedText type="small" style={styles.readChipText}>
+                                    {t(`maintenance.tireWorks.${work}`)}
+                                  </ThemedText>
+                                </View>
+                              ))}
+                            </View>
+                          ) : (
+                            <ThemedText type="default" style={styles.multiBlockValue}>
+                              {row.value}
+                            </ThemedText>
+                          )}
+                        </View>
+                      ) : (
+                        <View style={styles.multiLabelRow}>
+                          <AppIcon
+                            name={detailRowIcons[row.iconKey]}
+                            size={row.iconSize ?? 28}
+                            color={MotorColors.actionDark}
+                          />
+                          <ThemedText type="default" style={styles.multiInline}>
+                            <ThemedText type="default" style={styles.detailLabel}>
+                              {`${row.label}: `}
+                            </ThemedText>
+                            {row.value}
+                          </ThemedText>
+                        </View>
+                      )
                     ) : (
                       <MintFieldRow
                         icon={detailRowIcons[row.iconKey]}
@@ -487,7 +709,7 @@ export default function MaintenanceRecordScreen() {
                             />
                           )
                         ) : (
-                          <ThemedText type="default" style={styles.detailValue} numberOfLines={1}>
+                          <ThemedText type="default" style={styles.detailValue}>
                             {row.value}
                           </ThemedText>
                         )}
@@ -557,17 +779,31 @@ export default function MaintenanceRecordScreen() {
                   />
                 </View>
               ) : record.notes ? (
-                <View style={styles.notesBlock}>
-                  <View style={styles.notesLabel}>
+                isTires ? (
+                  <View style={styles.multiBlock}>
+                    <View style={styles.multiLabelRow}>
+                      <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />
+                      <ThemedText type="default" style={styles.detailLabel}>
+                        {t('maintenance.notes')}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.notesBox}>
+                      <ThemedText type="default" style={styles.notesBoxText}>
+                        {record.notes}
+                      </ThemedText>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.multiLabelRow}>
                     <AppIcon name="documentBold" size={28} color={MotorColors.actionDark} />
-                    <ThemedText type="default" style={styles.detailLabel}>
-                      {t('maintenance.notes')}
+                    <ThemedText type="default" style={styles.multiInline}>
+                      <ThemedText type="default" style={styles.detailLabel}>
+                        {`${t('maintenance.notes')}: `}
+                      </ThemedText>
+                      {record.notes}
                     </ThemedText>
                   </View>
-                  <ThemedText type="default" style={styles.notesText}>
-                    {record.notes}
-                  </ThemedText>
-                </View>
+                )
               ) : null}
               {deleteError ? (
                 <ThemedText type="small" style={styles.errorText}>
@@ -747,12 +983,74 @@ const styles = StyleSheet.create({
   detailValue: {
     flex: 1,
     color: MotorColors.text,
-    fontWeight: 700,
     textAlign: 'right',
   },
   detailLabel: {
     color: MotorColors.text,
     fontWeight: 700,
+  },
+  multiBlock: {
+    gap: Spacing.half,
+  },
+  multiLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  multiInline: {
+    flex: 1,
+    color: MotorColors.text,
+  },
+  multiBlockValue: {
+    color: MotorColors.text,
+    marginLeft: 28 + Spacing.two,
+  },
+  readChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.one,
+    marginLeft: 28 + Spacing.two,
+  },
+  readChip: {
+    backgroundColor: `${MotorColors.action}14`,
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    borderRadius: Radii.small,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+  },
+  readChipText: {
+    color: MotorColors.text,
+  },
+  notesBox: {
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    borderRadius: Radii.small,
+    backgroundColor: `${MotorColors.action}14`,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.two,
+  },
+  notesBoxText: {
+    color: MotorColors.text,
+  },
+  suggestionBox: {
+    marginTop: Spacing.one,
+    borderRadius: Radii.medium,
+    borderWidth: 1,
+    borderColor: MotorColors.border,
+    backgroundColor: MotorColors.surface,
+    overflow: 'hidden',
+  },
+  suggestionRow: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  suggestionDivider: {
+    borderTopWidth: 1,
+    borderTopColor: MotorColors.border,
+  },
+  suggestionPressed: {
+    backgroundColor: 'rgba(11, 143, 135, 0.12)',
   },
   fieldError: {
     color: MotorColors.error,
@@ -842,9 +1140,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  notesText: {
-    color: MotorColors.text,
   },
   primaryButton: {
     backgroundColor: MotorColors.action,

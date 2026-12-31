@@ -5,7 +5,8 @@ import { AppIcon } from '@/components/app-icon';
 import { ChevronIcon } from '@/components/secondary-icons';
 import { ThemedText } from '@/components/themed-text';
 import { MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
-import { brakeRecordTitleKey, type MaintenanceRecord } from '@/features/maintenance/types';
+import { brakeRecordTitle } from '@/features/maintenance/record-titles';
+import type { MaintenanceRecord } from '@/features/maintenance/types';
 import { formatDistance } from '@/features/vehicles/units';
 import type { Vehicle } from '@/features/vehicles/types';
 import type { AppLanguage } from '@/i18n';
@@ -98,8 +99,8 @@ function BrakesRecordRow({ record, vehicle, language, last, onPress }: BrakesRec
         <AppIcon name="brakes" size={48} color={MotorColors.actionDark} />
       </View>
       <View style={styles.rowInfo}>
-        <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={1}>
-          {t(brakeRecordTitleKey(record.brakes?.work))}
+        <ThemedText type="smallBold" style={styles.rowTitle} numberOfLines={2}>
+          {brakeRecordTitle(record.brakes?.work, t)}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
           {meta}

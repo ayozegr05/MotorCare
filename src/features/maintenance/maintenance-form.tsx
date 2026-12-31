@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -14,8 +14,18 @@ import {
 import { OptionRow } from '@/components/option-row';
 import { ThemedText } from '@/components/themed-text';
 import { MinTouchTarget, MotorColors, Radii, Shadows, Spacing } from '@/constants/theme';
+import { getDatabase } from '@/db/database';
 import { BrakeAxleChips, BrakeWorkChips } from '@/features/maintenance/brake-fields';
 import { OIL_VISCOSITIES } from '@/features/maintenance/oil-viscosities';
+import { listUsedTireBrands } from '@/features/maintenance/repository';
+import { TIRE_BRANDS } from '@/features/maintenance/tire-brands';
+import { mergeSuggestions } from '@/features/vehicles/vehicle-catalog';
+import {
+  TirePositionSelector,
+  TireSizeInput,
+  TireWorkChips,
+  displayTireBrand,
+} from '@/features/maintenance/tire-fields';
 import { CURRENCY_SYMBOLS, useCurrency } from '@/lib/currency';
 import { isIsoDateShape } from '@/lib/date-iso';
 import { formatCalendarDate, groupAmountInput } from '@/lib/format';
@@ -104,6 +114,10 @@ const DEFAULTS: MaintenanceFormValues = {
   oilLiters: '',
   brakeWork: [],
   brakeAxle: null,
+  tireWork: [],
+  tirePositions: [],
+  tireBrand: '',
+  tireSize: '',
 };
 
 export function MaintenanceForm({
@@ -127,6 +141,8 @@ export function MaintenanceForm({
   const [submitting, setSubmitting] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [oilTypeFocused, setOilTypeFocused] = useState(false);
+  const [tireBrandFocused, setTireBrandFocused] = useState(false);
+  const [usedTireBrands, setUsedTireBrands] = useState<string[]>([]);
   const [odometerFocused, setOdometerFocused] = useState(false);
   const [costFocused, setCostFocused] = useState(false);
   const [litersFocused, setLitersFocused] = useState(false);
@@ -170,8 +186,33 @@ export function MaintenanceForm({
     </View>
   );
 
+  // Tire-brand autocomplete: brands the user already saved (most-used first)
+  // lead the catalog list; a DB failure just falls back to the bundled
+  // catalog — never blocks the form.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listUsedTireBrands(getDatabase()))
+      .then((brands) => {
+        if (!cancelled) setUsedTireBrands(brands);
+      })
+      .catch((error) => {
+        console.error('Tire-brand suggestions could not be loaded', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const oilTypeSuggestions = oilTypeFocused
     ? filterSuggestions([...OIL_VISCOSITIES], values.oilType)
+    : [];
+  const tireBrandCandidates = useMemo(
+    () => mergeSuggestions(usedTireBrands.map(displayTireBrand), TIRE_BRANDS),
+    [usedTireBrands],
+  );
+  const tireBrandSuggestions = tireBrandFocused
+    ? filterSuggestions(tireBrandCandidates, values.tireBrand)
     : [];
 
   const submit = async () => {
@@ -275,6 +316,57 @@ export function MaintenanceForm({
     <>
       <BrakeWorkChips value={values.brakeWork} onChange={(work) => set('brakeWork', work)} />
       <BrakeAxleChips value={values.brakeAxle} onChange={(axle) => set('brakeAxle', axle)} />
+    </>
+  );
+
+  // Tires order per the approved mockup: Qué se hizo → Ubicación →
+  // Detalles (Marca y modelo, Medida); Coste/Proveedor follow after.
+  const tiresFields = (
+    <>
+      <TireWorkChips value={values.tireWork} onChange={(work) => set('tireWork', work)} />
+      <TirePositionSelector
+        value={values.tirePositions}
+        onChange={(positions) => set('tirePositions', positions)}
+      />
+      <View>
+        <MintFieldRow icon="tires" label={`${t('maintenance.tireBrandLabel')}:`}>
+          <MintValueInput
+            value={values.tireBrand}
+            onChangeText={(v) => set('tireBrand', v)}
+            placeholder={t('maintenance.tireBrandPlaceholder')}
+            accessibilityLabel={t('maintenance.tireBrandLabel')}
+            onFocus={() => setTireBrandFocused(true)}
+            onBlur={() => setTimeout(() => setTireBrandFocused(false), 150)}
+          />
+        </MintFieldRow>
+        {tireBrandSuggestions.length > 0 ? (
+          <View style={styles.suggestionBox}>
+            {tireBrandSuggestions.map((item, index) => (
+              <Pressable
+                key={item}
+                onPress={() => set('tireBrand', item)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.suggestionRow,
+                  index > 0 && styles.suggestionDivider,
+                  pressed && styles.suggestionPressed,
+                ]}
+              >
+                <ThemedText type="small">{item}</ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+      <View>
+        <MintFieldRow icon="ruler" label={`${t('maintenance.tireSizeLabel')}:`}>
+          <TireSizeInput
+            value={values.tireSize}
+            onChange={(v) => set('tireSize', v)}
+            accessibilityLabel={t('maintenance.tireSizeLabel')}
+          />
+        </MintFieldRow>
+      </View>
     </>
   );
 
@@ -399,9 +491,10 @@ export function MaintenanceForm({
         </View>
         {values.category === 'oil' ? oilFields : null}
         {values.category === 'brakes' ? brakesFields : null}
+        {values.category === 'tires' ? tiresFields : null}
         {values.category === 'parts' ? workshopRow : null}
-        {/* Brakes order per the approved mockup: Coste → Proveedor. */}
-        {values.category === 'brakes' ? (
+        {/* Brakes/tires order per the approved mockups: Coste → Proveedor. */}
+        {values.category === 'brakes' || values.category === 'tires' ? (
           <>
             {costField}
             {providerField}

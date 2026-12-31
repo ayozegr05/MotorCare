@@ -30,6 +30,10 @@ const SOURCES = {
   axleBoth: require('../../assets/images/icons/primary/axle-both.png'),
   /** Tires category. */
   tires: require('../../assets/images/icons/primary/tires.png'),
+  /** Top-down car — "Ubicación de los neumáticos" label icon. */
+  carTop: require('../../assets/images/icons/primary/car-top.png'),
+  /** Ruler — "Medida" (tire size) label icon. */
+  ruler: require('../../assets/images/icons/primary/ruler.png'),
   /** Wrench — maintenance navigation and generic maintenance. */
   wrench: require('../../assets/images/icons/primary/wrench.png'),
   /** Bell — reminders navigation and reminders screen. */

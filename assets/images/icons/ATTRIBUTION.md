@@ -48,3 +48,10 @@ invented.
 | primary/axle-front.png | derived from primary/axle.png (front axle filled) | TBD | TBD |
 | primary/axle-rear.png | derived from primary/axle.png (rear axle filled) | TBD | TBD |
 | primary/axle-both.png | derived from primary/axle.png (both axles filled) | TBD | TBD |
+| primary/tires-car-base.png | provided by the project owner (car top view, wheels uncoloured) | TBD | TBD |
+| primary/tire-fl.png | derived from project-owner art (coloured wheel, front-left) | TBD | TBD |
+| primary/tire-fr.png | derived from project-owner art (coloured wheel, front-right) | TBD | TBD |
+| primary/tire-rl.png | derived from project-owner art (coloured wheel, rear-left) | TBD | TBD |
+| primary/tire-rr.png | derived from project-owner art (coloured wheel, rear-right) | TBD | TBD |
+| primary/car-top.png | project-owner art (top-down car, wheel-position label icon) | TBD | TBD |
+| primary/ruler.png | provided by the project owner (tire size label icon) | TBD | TBD |

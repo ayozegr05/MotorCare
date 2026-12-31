@@ -154,6 +154,20 @@ export const migrations: Migration[] = [
       )`,
     ],
   },
+  {
+    id: 9,
+    name: 'create_maintenance_tire_details',
+    statements: [
+      `CREATE TABLE maintenance_tire_details (
+        record_id INTEGER PRIMARY KEY REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        work TEXT,
+        positions TEXT,
+        brand TEXT,
+        size TEXT
+      )`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

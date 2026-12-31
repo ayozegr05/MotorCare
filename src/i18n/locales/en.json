@@ -13,7 +13,8 @@
     "menu": "Menu",
     "comingSoon": "Coming soon",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "and": "and"
   },
   "garage": {
     "title": "Garage",
@@ -168,7 +169,60 @@
     "vehicleBrakesSubtitle": "Pads, discs and brake fluid",
     "brakesHistoryTitle": "Brake history",
     "noBrakesRecords": "No brake records",
-    "registerMaintenance": "Log maintenance"
+    "registerMaintenance": "Log maintenance",
+    "tireWorkLabel": "What was done",
+    "tireWorks": {
+      "change": "Change",
+      "repair": "Repair",
+      "rotation": "Rotation",
+      "alignment": "Alignment",
+      "balancing": "Balancing"
+    },
+    "tirePositionsLabel": "Tire positions",
+    "tirePositionsShort": "Position",
+    "tirePositionsHint": "Tap the tires the job applied to",
+    "tirePositions": {
+      "frontLeft": "Front left",
+      "frontRight": "Front right",
+      "rearLeft": "Rear left",
+      "rearRight": "Rear right"
+    },
+    "tirePositionsAll": "All four",
+    "tirePositionsFront": "Front tires",
+    "tirePositionsRear": "Rear tires",
+    "tirePositionsFrontRear": "Front and rear",
+    "tireBrandLabel": "Brand and model",
+    "tireBrandPlaceholder": "E.g.: Michelin Primacy 4",
+    "tireSizeLabel": "Size",
+    "tireSizePlaceholder": "E.g.: 195/55 R15",
+    "tireTitles": {
+      "change": "Tire change",
+      "repair": "Tire repair",
+      "rotation": "Tire rotation",
+      "alignment": "Wheel alignment",
+      "balancing": "Tire balancing"
+    },
+    "tireRecordGeneric": "Tire maintenance",
+    "tiresHistoryTitle": "Tire history",
+    "noTiresRecords": "No tire records",
+    "vehicleTiresTitle": "Vehicle tires",
+    "vehicleTiresSubtitle": "Changes, repairs and inspections",
+    "brakeWorkNames": {
+      "pads": "pads",
+      "discs": "discs",
+      "fluid": "fluid",
+      "shoes": "shoes",
+      "other": "other"
+    },
+    "tireWorkNames": {
+      "change": "change",
+      "repair": "repair",
+      "rotation": "rotation",
+      "alignment": "alignment",
+      "balancing": "balancing"
+    },
+    "brakeRecordListTitle": "Brake {{works}}",
+    "tireRecordListTitle": "Tire {{works}}"
   },
   "vehicles": {
     "vehicle": "Vehicle",

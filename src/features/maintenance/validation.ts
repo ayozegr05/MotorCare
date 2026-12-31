@@ -15,10 +15,14 @@ import {
   BRAKE_AXLES,
   BRAKE_WORKS,
   MAINTENANCE_CATEGORIES,
+  TIRE_POSITIONS,
+  TIRE_WORKS,
   type BrakeAxle,
   type BrakeWork,
   type MaintenanceRecord,
   type NewMaintenanceRecord,
+  type TirePosition,
+  type TireWork,
 } from '@/features/maintenance/types';
 import type { DistanceUnit } from '@/features/vehicles/types';
 import { convertOdometerText, parseUserNumber, toCanonicalKm } from '@/features/vehicles/units';
@@ -59,6 +63,16 @@ export interface MaintenanceFormValues {
    */
   brakeWork: BrakeWork[];
   brakeAxle: BrakeAxle | null;
+  /**
+   * Tire-job fields — only validated when category is `tires`. `tireWork`
+   * holds the selected {@link TireWork} keys (multi-select); `tirePositions`
+   * the wheels the job applied to (empty = not recorded). `tireBrand` and
+   * `tireSize` are free text in "Detalles (opcional)".
+   */
+  tireWork: TireWork[];
+  tirePositions: TirePosition[];
+  tireBrand: string;
+  tireSize: string;
 }
 
 export type MaintenanceField = keyof MaintenanceFormValues;
@@ -161,6 +175,18 @@ export function validateMaintenanceInput(
       }
     : null;
 
+  // Tire specifics follow the same contract as brakes: validated only for
+  // tires records; the output carries `tires: null` for every other category.
+  const isTires = values.category === 'tires';
+  const tires = isTires
+    ? {
+        work: TIRE_WORKS.filter((work) => values.tireWork.includes(work)),
+        positions: TIRE_POSITIONS.filter((position) => values.tirePositions.includes(position)),
+        brand: normalizeOptional(values.tireBrand),
+        size: normalizeOptional(values.tireSize),
+      }
+    : null;
+
   // Oil specifics are validated only for oil records; for other categories
   // the fields are hidden and the output carries `oil: null`.
   const isOil = values.category === 'oil';
@@ -203,6 +229,7 @@ export function validateMaintenanceInput(
           }
         : null,
       brakes,
+      tires,
     },
   };
 }
@@ -240,6 +267,10 @@ export function maintenanceRecordToFormValues(
     oilLiters: record.oil?.liters == null ? '' : String(record.oil.liters),
     brakeWork: record.brakes?.work ?? [],
     brakeAxle: record.brakes?.axle ?? null,
+    tireWork: record.tires?.work ?? [],
+    tirePositions: record.tires?.positions ?? [],
+    tireBrand: record.tires?.brand ?? '',
+    tireSize: record.tires?.size ?? '',
   };
 }
 

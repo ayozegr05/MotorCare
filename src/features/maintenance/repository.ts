@@ -13,8 +13,11 @@ import type {
   MaintenanceRecord,
   NewMaintenanceRecord,
   OilDetails,
+  TireDetails,
+  TirePosition,
+  TireWork,
 } from '@/features/maintenance/types';
-import { BRAKE_WORKS } from '@/features/maintenance/types';
+import { BRAKE_WORKS, TIRE_POSITIONS, TIRE_WORKS } from '@/features/maintenance/types';
 
 type BindValue = string | number | null;
 
@@ -47,15 +50,23 @@ interface MaintenanceRow {
   /** Joined from maintenance_brake_details; null when the record has none. */
   brake_work: string | null;
   brake_axle: string | null;
+  /** Joined from maintenance_tire_details; null when the record has none. */
+  tire_work: string | null;
+  tire_positions: string | null;
+  tire_brand: string | null;
+  tire_size: string | null;
 }
 
 const COLUMNS = `id, vehicle_id, category, performed_at, odometer_km, cost,
   provider, at_workshop, notes, created_at, updated_at,
   d.oil_type, d.oil_filter, d.oil_filter_included, d.liters,
-  b.work AS brake_work, b.axle AS brake_axle`;
+  b.work AS brake_work, b.axle AS brake_axle,
+  t.work AS tire_work, t.positions AS tire_positions, t.brand AS tire_brand,
+  t.size AS tire_size`;
 
 const JOINS = `LEFT JOIN maintenance_oil_details d ON d.record_id = id
-       LEFT JOIN maintenance_brake_details b ON b.record_id = id`;
+       LEFT JOIN maintenance_brake_details b ON b.record_id = id
+       LEFT JOIN maintenance_tire_details t ON t.record_id = id`;
 
 /**
  * Parses the stored `pads,discs` key list into canonical-ordered
@@ -89,6 +100,21 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
           axle: (row.brake_axle as BrakeAxle | null) ?? null,
         }
       : null;
+  const tireWork = parseTireWork(row.tire_work);
+  const tirePositions = parseTirePositions(row.tire_positions);
+  const tires: TireDetails | null =
+    row.category === 'tires' &&
+    (tireWork.length > 0 ||
+      tirePositions.length > 0 ||
+      row.tire_brand !== null ||
+      row.tire_size !== null)
+      ? {
+          work: tireWork,
+          positions: tirePositions,
+          brand: row.tire_brand,
+          size: row.tire_size,
+        }
+      : null;
   return {
     id: row.id,
     vehicleId: row.vehicle_id,
@@ -101,6 +127,7 @@ function rowToRecord(row: MaintenanceRow): MaintenanceRecord {
     notes: row.notes,
     oil,
     brakes,
+    tires,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -132,6 +159,57 @@ function hasOilData(oil: OilDetails | null | undefined): oil is OilDetails {
  */
 function hasBrakeData(brakes: BrakeDetails | null | undefined): brakes is BrakeDetails {
   return !!brakes && (brakes.work.length > 0 || brakes.axle !== null);
+}
+
+/**
+ * Parses the stored `frontLeft,rearRight` key list into canonical-ordered
+ * {@link TirePosition} values; unknown legacy keys are dropped, not fatal.
+ */
+function parseTirePositions(raw: string | null): TirePosition[] {
+  if (!raw) return [];
+  const known = new Set(raw.split(','));
+  return TIRE_POSITIONS.filter((position) => known.has(position));
+}
+
+/** Same parser as {@link parseBrakeWork}, for the tire work list. */
+function parseTireWork(raw: string | null): TireWork[] {
+  if (!raw) return [];
+  const known = new Set(raw.split(','));
+  return TIRE_WORKS.filter((work) => known.has(work));
+}
+
+/**
+ * Detail rows are only written when some tire field carries a value — an
+ * all-empty tires object means "no tire data" and leaves the table untouched.
+ */
+function hasTireData(tires: TireDetails | null | undefined): tires is TireDetails {
+  return (
+    !!tires &&
+    (tires.work.length > 0 ||
+      tires.positions.length > 0 ||
+      tires.brand !== null ||
+      tires.size !== null)
+  );
+}
+
+/**
+ * Same contract as {@link writeBrakeDetails}: replaces the record's tire
+ * details with exactly `tires`; non-tires categories always clear the row.
+ */
+function writeTireDetails(
+  db: MaintenanceDatabase,
+  recordId: number,
+  category: MaintenanceRecord['category'],
+  tires: TireDetails | null | undefined,
+): void {
+  db.runSync('DELETE FROM maintenance_tire_details WHERE record_id = ?', [recordId]);
+  if (category === 'tires' && hasTireData(tires)) {
+    db.runSync(
+      `INSERT INTO maintenance_tire_details (record_id, work, positions, brand, size)
+       VALUES (?, ?, ?, ?, ?)`,
+      [recordId, tires.work.join(','), tires.positions.join(','), tires.brand, tires.size],
+    );
+  }
 }
 
 /**
@@ -246,6 +324,22 @@ export function getLatestMaintenanceRecordForCategory(
   return row ? rowToRecord(row) : null;
 }
 
+/**
+ * Distinct tire brands ever saved, most-used first — powers the brand
+ * autocomplete next to the bundled catalog (values the user typed win).
+ */
+export function listUsedTireBrands(db: MaintenanceDatabase): string[] {
+  return db
+    .getAllSync<{ brand: string }>(
+      `SELECT brand FROM maintenance_tire_details
+       WHERE brand IS NOT NULL AND TRIM(brand) != ''
+       GROUP BY brand
+       ORDER BY COUNT(*) DESC, brand ASC`,
+      [],
+    )
+    .map((row) => row.brand);
+}
+
 export function getMaintenanceRecordById(
   db: MaintenanceDatabase,
   id: number,
@@ -288,6 +382,7 @@ export function createMaintenanceRecord(
     );
     writeOilDetails(db, result.lastInsertRowId, record.category, record.oil);
     writeBrakeDetails(db, result.lastInsertRowId, record.category, record.brakes);
+    writeTireDetails(db, result.lastInsertRowId, record.category, record.tires);
     created = getMaintenanceRecordById(db, result.lastInsertRowId);
     if (created) {
       syncVehicleOdometer(db, created.vehicleId, record.odometerKm, now);
@@ -333,6 +428,7 @@ export function updateMaintenanceRecord(
     );
     writeOilDetails(db, id, record.category, record.oil);
     writeBrakeDetails(db, id, record.category, record.brakes);
+    writeTireDetails(db, id, record.category, record.tires);
     updated = getMaintenanceRecordById(db, id);
     if (updated) {
       syncVehicleOdometer(db, updated.vehicleId, record.odometerKm, now);

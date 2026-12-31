@@ -81,7 +81,7 @@ export default function NewMaintenanceScreen() {
           variant="compact"
           subtitle={
             vehicle
-              ? `${lockedCategory === 'brakes' ? `${t('maintenance.categories.brakes')} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              ? `${lockedCategory === 'brakes' || lockedCategory === 'tires' ? `${t(`maintenance.categories.${lockedCategory}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
               : undefined
           }
           subtitleTrailing={

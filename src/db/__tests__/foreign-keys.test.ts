@@ -55,7 +55,7 @@ describe('database foreign key enforcement', () => {
     if (!db) throw new Error('Expected the in-memory SQLite connection to open');
 
     expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
-    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 8 });
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 9 });
 
     const insertMaintenance = db.prepare(`
       INSERT INTO maintenance_records (

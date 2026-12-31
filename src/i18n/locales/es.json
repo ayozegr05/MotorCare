@@ -13,7 +13,8 @@
     "menu": "Menú",
     "comingSoon": "Próximamente",
     "yes": "Sí",
-    "no": "No"
+    "no": "No",
+    "and": "y"
   },
   "garage": {
     "title": "Garaje",
@@ -168,7 +169,60 @@
     "vehicleBrakesSubtitle": "Pastillas, discos y líquido de frenos",
     "brakesHistoryTitle": "Historial de frenos",
     "noBrakesRecords": "Sin registros de frenos",
-    "registerMaintenance": "Registrar mantenimiento"
+    "registerMaintenance": "Registrar mantenimiento",
+    "tireWorkLabel": "Qué se hizo",
+    "tireWorks": {
+      "change": "Cambio",
+      "repair": "Reparación",
+      "rotation": "Rotación",
+      "alignment": "Alineación",
+      "balancing": "Equilibrado"
+    },
+    "tirePositionsLabel": "Ubicación de los neumáticos",
+    "tirePositionsShort": "Ubicación",
+    "tirePositionsHint": "Toca los neumáticos que correspondan",
+    "tirePositions": {
+      "frontLeft": "Delantero izquierdo",
+      "frontRight": "Delantero derecho",
+      "rearLeft": "Trasero izquierdo",
+      "rearRight": "Trasero derecho"
+    },
+    "tirePositionsAll": "Los cuatro",
+    "tirePositionsFront": "Delanteros",
+    "tirePositionsRear": "Traseros",
+    "tirePositionsFrontRear": "Delanteros y traseros",
+    "tireBrandLabel": "Marca y modelo",
+    "tireBrandPlaceholder": "Ej.: Michelin Primacy 4",
+    "tireSizeLabel": "Medida",
+    "tireSizePlaceholder": "Ej.: 195/55 R15",
+    "tireTitles": {
+      "change": "Cambio de neumáticos",
+      "repair": "Reparación de neumáticos",
+      "rotation": "Rotación de neumáticos",
+      "alignment": "Alineación de neumáticos",
+      "balancing": "Equilibrado de neumáticos"
+    },
+    "tireRecordGeneric": "Mantenimiento de neumáticos",
+    "tiresHistoryTitle": "Historial de neumáticos",
+    "noTiresRecords": "Sin registros de neumáticos",
+    "vehicleTiresTitle": "Neumáticos del vehículo",
+    "vehicleTiresSubtitle": "Cambios, reparaciones y revisiones",
+    "brakeWorkNames": {
+      "pads": "pastillas",
+      "discs": "discos",
+      "fluid": "líquido",
+      "shoes": "zapatas",
+      "other": "otro"
+    },
+    "tireWorkNames": {
+      "change": "cambio",
+      "repair": "reparación",
+      "rotation": "rotación",
+      "alignment": "alineación",
+      "balancing": "equilibrado"
+    },
+    "brakeRecordListTitle": "{{works}} de frenos",
+    "tireRecordListTitle": "{{works}} de neumáticos"
   },
   "vehicles": {
     "vehicle": "Vehículo",

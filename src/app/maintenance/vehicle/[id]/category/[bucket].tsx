@@ -21,6 +21,7 @@ import {
 import { MaintenanceRecordCard } from '@/features/maintenance/maintenance-record-card';
 import { OilHistoryCard, OilVehicleCard } from '@/features/maintenance/oil-category-cards';
 import { BrakesHistoryCard, BrakesVehicleCard } from '@/features/maintenance/brakes-category-cards';
+import { TiresHistoryCard, TiresVehicleCard } from '@/features/maintenance/tires-category-cards';
 import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
   filterRecordsByCategory,
@@ -88,8 +89,18 @@ export default function MaintenanceCategoryScreen() {
   const bucket = parseBucket(bucketParam);
   const visibleRecords = bucket === 'all' ? records : filterRecordsByCategory(records, bucket);
   const iconName: AppIconName = bucket === 'all' ? 'history' : (BUCKET_ICONS[bucket] ?? 'wrench');
+  /* Live categories head with their full "Mantenimiento de…" name — the
+   * bare category label ("Neumáticos") reads as a noun, not a screen. */
   const title =
-    bucket === 'all' ? t('maintenance.historyTitle') : t(`maintenance.categories.${bucket}`);
+    bucket === 'all'
+      ? t('maintenance.historyTitle')
+      : bucket === 'oil'
+        ? t('maintenance.oilScheduleTitle')
+        : bucket === 'brakes'
+          ? t('maintenance.brakeRecordGeneric')
+          : bucket === 'tires'
+            ? t('maintenance.tireRecordGeneric')
+            : t(`maintenance.categories.${bucket}`);
 
   return (
     <ThemedView style={styles.container}>
@@ -203,7 +214,26 @@ export default function MaintenanceCategoryScreen() {
                   />
                 </>
               ) : null}
-              {bucket !== 'oil' && bucket !== 'brakes' ? (
+              {bucket === 'tires' ? (
+                <>
+                  <TiresVehicleCard
+                    vehicle={vehicle}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=tires`)
+                    }
+                  />
+                  <TiresHistoryCard
+                    records={visibleRecords}
+                    vehicle={vehicle}
+                    language={language}
+                    onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                    onRegister={() =>
+                      router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=tires`)
+                    }
+                  />
+                </>
+              ) : null}
+              {bucket !== 'oil' && bucket !== 'brakes' && bucket !== 'tires' ? (
                 <Pressable
                   onPress={() =>
                     router.push({
@@ -226,7 +256,10 @@ export default function MaintenanceCategoryScreen() {
                 </Pressable>
               ) : null}
 
-              {bucket !== 'oil' && bucket !== 'brakes' && visibleRecords.length === 0 ? (
+              {bucket !== 'oil' &&
+              bucket !== 'brakes' &&
+              bucket !== 'tires' &&
+              visibleRecords.length === 0 ? (
                 <View style={styles.empty}>
                   <View style={styles.emptyIconWrap}>
                     <AppIcon name={iconName} size={52} />
@@ -235,7 +268,7 @@ export default function MaintenanceCategoryScreen() {
                     {t('maintenance.noRecordsInCategory')}
                   </ThemedText>
                 </View>
-              ) : bucket !== 'oil' && bucket !== 'brakes' ? (
+              ) : bucket !== 'oil' && bucket !== 'brakes' && bucket !== 'tires' ? (
                 <View style={styles.records}>
                   {visibleRecords.map((record) => (
                     <MaintenanceRecordCard
@@ -249,7 +282,10 @@ export default function MaintenanceCategoryScreen() {
               ) : null}
             </ScrollView>
           )}
-          {vehicle !== null && !loading && !error && (bucket === 'oil' || bucket === 'brakes') ? (
+          {vehicle !== null &&
+          !loading &&
+          !error &&
+          (bucket === 'oil' || bucket === 'brakes' || bucket === 'tires') ? (
             <Pressable
               onPress={() =>
                 router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=${bucket}`)
