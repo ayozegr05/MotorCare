@@ -74,6 +74,13 @@ export interface MaintenanceFormProps {
    * re-parsing the (rounded) display text.
    */
   canonicalOdometerKm?: number | null;
+  /**
+   * Taller entry point ("Registrar trabajo" from the workshop screen). Shows
+   * the workshop hero + dual-history notice, forces `serviceLocation` to
+   * 'workshop' and hides the "Dónde se hizo" chips — the caller seeds
+   * `initial.serviceLocation: 'workshop'`.
+   */
+  workshopQuick?: boolean;
   submitLabel: string;
   onSubmit: (record: NewMaintenanceRecord) => void | Promise<void>;
   /** When set, renders the outline Cancelar button under Guardar. */
@@ -122,7 +129,7 @@ const DEFAULTS: MaintenanceFormValues = {
   tireSize: '',
   partComponents: [],
   partCustom: '',
-  partWork: null,
+  partWorks: [],
 };
 
 export function MaintenanceForm({
@@ -131,6 +138,7 @@ export function MaintenanceForm({
   initial,
   categoryLocked,
   canonicalOdometerKm,
+  workshopQuick,
   submitLabel,
   onSubmit,
   onCancel,
@@ -509,13 +517,18 @@ export function MaintenanceForm({
         {fieldErrorText('partComponents')}
       </View>
       <View>
-        <PartWorkChips value={values.partWork} onChange={(work) => set('partWork', work)} />
-        {fieldErrorText('partWork')}
+        <PartWorkChips value={values.partWorks} onChange={(works) => set('partWorks', works)} />
+        {fieldErrorText('partWorks')}
       </View>
-      <ServiceLocationChips
-        value={values.serviceLocation}
-        onChange={(location) => set('serviceLocation', location)}
-      />
+      {/* Taller quick entries store workshop implicitly — the chips stay
+       * hidden so the user can't contradict the flow that opened the
+       * form. */}
+      {workshopQuick ? null : (
+        <ServiceLocationChips
+          value={values.serviceLocation}
+          onChange={(location) => set('serviceLocation', location)}
+        />
+      )}
     </>
   );
 
@@ -599,6 +612,18 @@ export function MaintenanceForm({
                   : t(`maintenance.categories.${values.category}`)}
             </ThemedText>
           </View>
+        ) : workshopQuick ? (
+          /* Taller quick entry: same layout as a category-locked hero —
+           * garage badge + job title instead of the "Datos del registro"
+           * section label. */
+          <View style={styles.hero}>
+            <View style={styles.heroBadge}>
+              <AppIcon name="workshop" size={64} color={MotorColors.petroleum} />
+            </View>
+            <ThemedText type="default" style={styles.heroTitle}>
+              {t('maintenance.registerWorkshopJobTitle')}
+            </ThemedText>
+          </View>
         ) : (
           <ThemedText type="smallBold" style={styles.sectionTitle}>
             {t('maintenance.sectionDetails')}
@@ -662,6 +687,17 @@ export function MaintenanceForm({
             accessibilityLabel={t('maintenance.notes')}
           />
         </View>
+
+        {workshopQuick ? (
+          <View style={styles.notice}>
+            <AppIcon name="workshop" size={20} color={MotorColors.actionDark} />
+            <ThemedText type="small" themeColor="textSecondary" style={styles.noticeText}>
+              {t('maintenance.workshopNotice', {
+                category: t(`maintenance.categories.${values.category}`),
+              })}
+            </ThemedText>
+          </View>
+        ) : null}
 
         {submitError ? (
           <ThemedText type="small" style={styles.submitError}>
@@ -869,5 +905,17 @@ const styles = StyleSheet.create({
   submitError: {
     color: MotorColors.error,
     textAlign: 'center',
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    backgroundColor: `${MotorColors.action}14`,
+    borderRadius: Radii.medium,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  noticeText: {
+    flex: 1,
   },
 });

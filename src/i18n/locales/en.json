@@ -33,7 +33,6 @@
   "maintenance": {
     "title": "Maintenance",
     "newTitle": "Log maintenance",
-    "editTitle": "Edit maintenance",
     "record": "Record",
     "recordDetail": "Record details",
     "notFound": "Maintenance record not found",
@@ -246,6 +245,13 @@
       "repair": "Repair",
       "inspection": "Inspection"
     },
+    "partWorkNames": {
+      "change": "change",
+      "repair": "repair",
+      "inspection": "inspection"
+    },
+    "partRecordListTitle": "{{component}} {{works}}",
+    "partRecordListTitleNoComponent": "Part {{works}}",
     "partTitles": {
       "change": "{{component}} change",
       "repair": "{{component}} repair",
@@ -270,7 +276,21 @@
     "vehiclePartsTitle": "Other vehicle parts",
     "vehiclePartsSubtitle": "Battery, spark plugs and other components",
     "partsHistoryTitle": "Parts history",
-    "noPartsRecords": "No part records"
+    "noPartsRecords": "No part records",
+    "workshopSpendTitle": "Workshop spend",
+    "workshopSpendThisYear": "You've spent {{amount}} at workshops in {{year}}",
+    "workshopSpendByYear": "By year",
+    "workshopViewHistory": "History",
+    "workshopJobsCount_one": "{{count}} job",
+    "workshopJobsCount_other": "{{count}} jobs",
+    "workshopJobs_one": "{{count}} job recorded",
+    "workshopJobs_other": "{{count}} jobs recorded",
+    "workshopHistoryTitle": "Workshop history",
+    "noWorkshopRecords": "No workshop jobs recorded yet.",
+    "noWorkshopRecordsHint": "Mark \"At a workshop\" when logging a maintenance to see it here.",
+    "newWorkshopJobTitle": "Log job",
+    "registerWorkshopJobTitle": "Log a workshop job",
+    "workshopNotice": "This record will appear in the Workshop history and in {{category}}."
   },
   "vehicles": {
     "vehicle": "Vehicle",

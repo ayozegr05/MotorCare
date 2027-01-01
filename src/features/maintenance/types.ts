@@ -159,7 +159,7 @@ export type PartWork = (typeof PART_WORKS)[number];
 /**
  * Part-job specific data, stored in `maintenance_part_details` — one row
  * per component so a single record can cover several parts ("bujías y
- * cables") under a shared work.
+ * cables") under a shared set of works.
  */
 export interface PartDetails {
   /**
@@ -170,9 +170,8 @@ export interface PartDetails {
    * verbatim.
    */
   components: string[];
-  /** The one main work performed, shared by every component; null = not
-   *  recorded. */
-  work: PartWork | null;
+  /** Works performed, shared by every component; empty = not recorded. */
+  works: PartWork[];
 }
 
 /**

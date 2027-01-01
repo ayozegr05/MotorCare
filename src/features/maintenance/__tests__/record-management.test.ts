@@ -182,7 +182,7 @@ describe('maintenanceRecordToFormValues', () => {
       oilLiters: '',
       partComponents: [],
       partCustom: '',
-      partWork: null,
+      partWorks: [],
       brakeWork: [],
       brakeAxle: null,
       tireWork: [],

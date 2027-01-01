@@ -290,7 +290,7 @@ describe('part details', () => {
       ...newRecord,
       category: 'parts',
       serviceLocation: 'workshop',
-      parts: { components: ['battery'], work: 'change' },
+      parts: { components: ['battery'], works: ['change'] },
     });
 
     const insert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
@@ -306,7 +306,7 @@ describe('part details', () => {
     createMaintenanceRecord(db, {
       ...newRecord,
       category: 'parts',
-      parts: { components: ['sparkPlugs', 'cables', 'Bobina extra'], work: 'change' },
+      parts: { components: ['sparkPlugs', 'cables', 'Bobina extra'], works: ['change'] },
     });
 
     const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
@@ -317,11 +317,38 @@ describe('part details', () => {
     ]);
   });
 
+  it('stores several works as a comma-separated list shared by the components', () => {
+    const { db, calls } = createFakeDb();
+    createMaintenanceRecord(db, {
+      ...newRecord,
+      category: 'parts',
+      parts: { components: ['battery', 'cables'], works: ['change', 'inspection'] },
+    });
+
+    const inserts = calls.filter((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
+    expect(inserts.map((c) => c.params)).toEqual([
+      [3, 'battery', 'change,inspection'],
+      [3, 'cables', 'change,inspection'],
+    ]);
+  });
+
+  it('reads a comma-separated work list back as an ordered works array', () => {
+    const { db } = createFakeDb(
+      [{ ...recordRow, category: 'parts' }],
+      [{ record_id: 3, component: 'battery', work: 'repair,change' }],
+    );
+
+    expect(getMaintenanceRecordById(db, 3)?.parts).toEqual({
+      components: ['battery'],
+      works: ['repair', 'change'],
+    });
+  });
+
   it('clears part details for non-parts categories and never writes one', () => {
     const { db, calls } = createFakeDb();
     createMaintenanceRecord(db, {
       ...newRecord,
-      parts: { components: ['battery'], work: 'change' },
+      parts: { components: ['battery'], works: ['change'] },
     });
 
     expect(calls.some((c) => c.sql.includes('DELETE FROM maintenance_part_details'))).toBe(true);
@@ -333,7 +360,7 @@ describe('part details', () => {
     createMaintenanceRecord(db, {
       ...newRecord,
       category: 'parts',
-      parts: { components: [], work: 'change' },
+      parts: { components: [], works: ['change'] },
     });
 
     expect(calls.some((c) => c.sql.includes('DELETE FROM maintenance_part_details'))).toBe(true);
@@ -345,7 +372,7 @@ describe('part details', () => {
     createMaintenanceRecord(db, {
       ...newRecord,
       category: 'parts',
-      parts: { components: ['alternator'], work: 'bogus' as never },
+      parts: { components: ['alternator'], works: ['bogus' as never] },
     });
 
     const insert = calls.find((c) => c.sql.includes('INSERT INTO maintenance_part_details'));
@@ -363,7 +390,7 @@ describe('part details', () => {
 
     expect(getMaintenanceRecordById(db, 3)?.parts).toEqual({
       components: ['sparkPlugs', 'cables'],
-      work: 'change',
+      works: ['change'],
     });
   });
 

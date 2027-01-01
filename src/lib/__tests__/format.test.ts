@@ -6,6 +6,7 @@ import {
   formatCurrency,
   formatDistanceKm,
   formatLiters,
+  formatMonthName,
   formatNumber,
   localCalendarDate,
 } from '@/lib/format';
@@ -22,6 +23,12 @@ describe('format helpers', () => {
 
   it('formats litres with decimals', () => {
     expect(formatLiters(0.5, 'en')).toBe('0.5 L');
+  });
+
+  it('formats month names capitalised per locale', () => {
+    expect(formatMonthName(12, 'es')).toBe('Diciembre');
+    expect(formatMonthName(12, 'en')).toBe('December');
+    expect(formatMonthName(1, 'es')).toBe('Enero');
   });
 
   it('keeps decimal litres per locale (card and detail presentation)', () => {

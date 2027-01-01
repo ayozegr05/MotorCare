@@ -39,6 +39,7 @@ import {
   isPartComponentKey,
   PART_COMPONENT_KEYS,
   partComponentLabel,
+  listConjunction,
   partComponentsIcon,
   partComponentsIcons,
   partComponentsLabel,
@@ -106,7 +107,7 @@ type EditableField =
   | 'tireBrand'
   | 'tireSize'
   | 'partComponents'
-  | 'partWork'
+  | 'partWorks'
   | 'serviceLocation'
   | 'cost'
   | 'provider';
@@ -132,7 +133,7 @@ const EMPTY_FORM: MaintenanceFormValues = {
   tireSize: '',
   partComponents: [],
   partCustom: '',
-  partWork: null,
+  partWorks: [],
 };
 
 export default function MaintenanceRecordScreen() {
@@ -363,7 +364,7 @@ export default function MaintenanceRecordScreen() {
     : [];
   const heroTitle = isTires
     ? tireWorkLabels.length >= 1 && tireWorkLabels.length <= 2
-      ? tireWorkLabels.join(` ${t('common.and')} `)
+      ? tireWorkLabels.join(` ${listConjunction(t, tireWorkLabels.at(-1)!)} `)
       : genericTitle
     : recordTitle;
 
@@ -381,7 +382,7 @@ export default function MaintenanceRecordScreen() {
     | 'tireBrand'
     | 'tireSize'
     | 'partComponents'
-    | 'partWork'
+    | 'partWorks'
     | 'serviceLocation'
     | 'cost'
     | 'provider';
@@ -397,7 +398,7 @@ export default function MaintenanceRecordScreen() {
     tireBrand: 'tires',
     tireSize: 'ruler',
     partComponents: partComponentsIcon(record?.parts?.components),
-    partWork: 'wrench',
+    partWorks: 'wrench',
     serviceLocation: 'workshop',
     cost: 'coinsBold',
     provider: 'workshopBold',
@@ -536,10 +537,18 @@ export default function MaintenanceRecordScreen() {
                 multiline: true,
               },
               {
-                iconKey: 'partWork' as DetailRowIconKey,
+                iconKey: 'partWorks' as DetailRowIconKey,
                 label: t('maintenance.partWorkLabel'),
-                value: record.parts?.work ? t(`maintenance.partWorks.${record.parts.work}`) : '—',
-                field: 'partWork' as EditableField,
+                value:
+                  record.parts && record.parts.works.length > 0
+                    ? record.parts.works
+                        .map((work) => t(`maintenance.partWorks.${work}`))
+                        .join(' · ')
+                    : '—',
+                field: 'partWorks' as EditableField,
+                /* Several works render as a wrapped label — same stacked
+                 * layout as tires' "Qué se hizo". */
+                multiline: true,
               },
               {
                 iconKey: 'serviceLocation' as DetailRowIconKey,
@@ -572,7 +581,13 @@ export default function MaintenanceRecordScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
-          title={record ? headerTitle : t('maintenance.recordDetail')}
+          title={
+            record
+              ? editing
+                ? t('maintenance.editRecord')
+                : headerTitle
+              : t('maintenance.recordDetail')
+          }
           variant="compact"
           subtitle={
             vehicle
@@ -696,10 +711,10 @@ export default function MaintenanceRecordScreen() {
                         value={form.tireWork}
                         onChange={(work) => setField('tireWork', work)}
                       />
-                    ) : editing && row.field === 'partWork' ? (
+                    ) : editing && row.field === 'partWorks' ? (
                       <PartWorkChips
-                        value={form.partWork}
-                        onChange={(work) => setField('partWork', work)}
+                        value={form.partWorks}
+                        onChange={(works) => setField('partWorks', works)}
                       />
                     ) : editing && row.field === 'serviceLocation' ? (
                       <ServiceLocationChips

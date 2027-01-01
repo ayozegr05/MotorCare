@@ -506,6 +506,12 @@ describe('MaintenanceCategoryScreen — per-category history', () => {
     };
     mockParams = { id: '7', bucket: 'workshop' };
     const renderer = await render(createElement(MaintenanceCategoryScreen));
+
+    // Taller opens on the flat history; "Por año" is the toggle's other view.
+    const texts = allTexts(renderer);
+    expect(texts).toContain('Historial');
+    expect(texts).toContain('Por año');
+
     const cards = recordCards(renderer);
     expect(cards).toHaveLength(1);
     expect(cards[0].props.record.id).toBe(9);

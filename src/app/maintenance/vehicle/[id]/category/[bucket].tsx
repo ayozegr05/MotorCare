@@ -1,4 +1,5 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +24,14 @@ import { OilHistoryCard, OilVehicleCard } from '@/features/maintenance/oil-categ
 import { BrakesHistoryCard, BrakesVehicleCard } from '@/features/maintenance/brakes-category-cards';
 import { TiresHistoryCard, TiresVehicleCard } from '@/features/maintenance/tires-category-cards';
 import { PartsHistoryCard, PartsVehicleCard } from '@/features/maintenance/parts-category-cards';
+import {
+  WorkshopHistoryCard,
+  WorkshopSpendByYear,
+  WorkshopSpendCard,
+  WorkshopViewToggle,
+  type WorkshopView,
+} from '@/features/maintenance/workshop-category-cards';
+import { workshopSpendBreakdown } from '@/features/maintenance/workshop-spend';
 import { computeOilSchedule } from '@/features/maintenance/oil-schedule';
 import {
   filterRecordsByCategory,
@@ -77,6 +86,7 @@ export default function MaintenanceCategoryScreen() {
   } = useOilMaintenance(vehicle?.id ?? 0);
 
   const today = localCalendarDate();
+  const [workshopView, setWorkshopView] = useState<WorkshopView>('history');
   const schedule = vehicle
     ? computeOilSchedule({
         vehicle,
@@ -255,21 +265,53 @@ export default function MaintenanceCategoryScreen() {
                   />
                 </>
               ) : null}
-              {bucket !== 'oil' &&
-              bucket !== 'brakes' &&
-              bucket !== 'tires' &&
-              bucket !== 'parts' ? (
+              {bucket === 'workshop' ? (
+                <>
+                  <WorkshopSpendCard
+                    records={visibleRecords}
+                    language={language}
+                    year={Number(today.slice(0, 4))}
+                  />
+                  {visibleRecords.length === 0 ? (
+                    <WorkshopHistoryCard
+                      records={visibleRecords}
+                      vehicle={vehicle}
+                      language={language}
+                      onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                      onRegister={() =>
+                        router.push(`/maintenance/new?vehicleId=${vehicle.id}&quick=workshop`)
+                      }
+                    />
+                  ) : (
+                    <>
+                      <WorkshopViewToggle view={workshopView} onChange={setWorkshopView} />
+                      {workshopView === 'years' ? (
+                        <WorkshopSpendByYear
+                          breakdown={workshopSpendBreakdown(visibleRecords)}
+                          language={language}
+                          onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                        />
+                      ) : (
+                        <WorkshopHistoryCard
+                          records={visibleRecords}
+                          vehicle={vehicle}
+                          language={language}
+                          onOpenRecord={(recordId) => router.push(`/maintenance/${recordId}`)}
+                          onRegister={() =>
+                            router.push(`/maintenance/new?vehicleId=${vehicle.id}&quick=workshop`)
+                          }
+                        />
+                      )}
+                    </>
+                  )}
+                </>
+              ) : null}
+              {bucket === 'all' ? (
                 <Pressable
                   onPress={() =>
                     router.push({
                       pathname: '/maintenance/new',
-                      params: {
-                        vehicleId: vehicle.id,
-                        /* Taller is a filter view — no preset category: the
-                         * form's chips let the user pick the category and
-                         * "En taller" so the record lands in both views. */
-                        ...(bucket !== 'all' && bucket !== 'workshop' ? { category: bucket } : {}),
-                      },
+                      params: { vehicleId: vehicle.id },
                     })
                   }
                   accessibilityRole="button"
@@ -282,11 +324,7 @@ export default function MaintenanceCategoryScreen() {
                 </Pressable>
               ) : null}
 
-              {bucket !== 'oil' &&
-              bucket !== 'brakes' &&
-              bucket !== 'tires' &&
-              bucket !== 'parts' &&
-              visibleRecords.length === 0 ? (
+              {bucket === 'all' && visibleRecords.length === 0 ? (
                 <View style={styles.empty}>
                   <View style={styles.emptyIconWrap}>
                     <AppIcon name={iconName} size={52} />
@@ -295,10 +333,7 @@ export default function MaintenanceCategoryScreen() {
                     {t('maintenance.noRecordsInCategory')}
                   </ThemedText>
                 </View>
-              ) : bucket !== 'oil' &&
-                bucket !== 'brakes' &&
-                bucket !== 'tires' &&
-                bucket !== 'parts' ? (
+              ) : bucket === 'all' ? (
                 <View style={styles.records}>
                   {visibleRecords.map((record) => (
                     <MaintenanceRecordCard
@@ -315,10 +350,19 @@ export default function MaintenanceCategoryScreen() {
           {vehicle !== null &&
           !loading &&
           !error &&
-          (bucket === 'oil' || bucket === 'brakes' || bucket === 'tires' || bucket === 'parts') ? (
+          (bucket === 'oil' ||
+            bucket === 'brakes' ||
+            bucket === 'tires' ||
+            bucket === 'parts' ||
+            bucket === 'workshop') ? (
             <Pressable
               onPress={() =>
-                router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=${bucket}`)
+                /* Taller's FAB opens the quick "Registrar trabajo" form —
+                 * it carries the category chips inside and always stores
+                 * serviceLocation='workshop'. */
+                bucket === 'workshop'
+                  ? router.push(`/maintenance/new?vehicleId=${vehicle.id}&quick=workshop`)
+                  : router.push(`/maintenance/new?vehicleId=${vehicle.id}&category=${bucket}`)
               }
               accessibilityRole="button"
               accessibilityLabel={t('maintenance.addRecord')}

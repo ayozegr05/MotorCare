@@ -45,6 +45,17 @@ export function formatCalendarDateShort(isoDate: string, language: AppLanguage):
 }
 
 /**
+ * Month name for a 1-12 calendar month, capitalised for display
+ * ("Diciembre", "December"). UTC-built so no timezone shifts it.
+ */
+export function formatMonthName(month: number, language: AppLanguage): string {
+  const name = new Intl.DateTimeFormat(language, { month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(2020, month - 1, 1)),
+  );
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
  * Returns the calendar date (`YYYY-MM-DD`) of `now` in the device's local
  * timezone.
  *

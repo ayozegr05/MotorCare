@@ -88,14 +88,14 @@ export function PartComponentChips({
 }
 
 export interface PartWorkChipsProps {
-  value: PartWork | null;
-  onChange: (work: PartWork | null) => void;
+  value: PartWork[];
+  onChange: (works: PartWork[]) => void;
 }
 
 /**
- * "Qué se hizo" single-select — a parts record names one main work, which
- * drives the derived title ("Cambio de batería"). Tapping the active chip
- * clears it; validation makes the field required anyway.
+ * "Qué se hizo" multi-select — a parts record can name several works
+ * shared by its components ("Cambio y reparación de batería"), like the
+ * brakes/tires work chips. Validation requires at least one.
  */
 export function PartWorkChips({ value, onChange }: PartWorkChipsProps) {
   const { t } = useTranslation();
@@ -109,11 +109,11 @@ export function PartWorkChips({ value, onChange }: PartWorkChipsProps) {
       </View>
       <View style={styles.chips}>
         {PART_WORKS.map((work) => {
-          const active = value === work;
+          const active = value.includes(work);
           return (
             <Pressable
               key={work}
-              onPress={() => onChange(active ? null : work)}
+              onPress={() => onChange(active ? value.filter((w) => w !== work) : [...value, work])}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               style={({ pressed }) => [

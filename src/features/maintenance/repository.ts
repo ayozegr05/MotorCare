@@ -101,10 +101,15 @@ function loadPartDetails(db: MaintenanceDatabase, recordIds: number[]): Map<numb
     recordIds,
   );
   for (const row of rows) {
-    const entry = parts.get(row.record_id) ?? { components: [], work: null };
+    const entry = parts.get(row.record_id) ?? { components: [], works: [] };
     entry.components.push(row.component);
-    if (entry.work === null && row.work !== null) {
-      entry.work = row.work as PartWork;
+    /* The stored value is a comma-separated work list ("change,repair") —
+     * same convention as brakes'/tires' work columns. */
+    for (const work of (row.work ?? '').split(',')) {
+      const key = work.trim();
+      if (key !== '' && !entry.works.includes(key as PartWork)) {
+        entry.works.push(key as PartWork);
+      }
     }
     parts.set(row.record_id, entry);
   }
@@ -291,7 +296,10 @@ function writePartDetails(
 ): void {
   db.runSync('DELETE FROM maintenance_part_details WHERE record_id = ?', [recordId]);
   if (category === 'parts' && hasPartData(parts)) {
-    const work = parts.work !== null && PART_WORKS.includes(parts.work) ? parts.work : null;
+    /* Works are stored comma-separated, canonical order; unknown keys are
+     * dropped on write. An empty list lands as NULL ("not recorded"). */
+    const works = PART_WORKS.filter((work) => parts.works.includes(work));
+    const work = works.length > 0 ? works.join(',') : null;
     for (const component of new Set(parts.components)) {
       db.runSync(
         `INSERT INTO maintenance_part_details (record_id, component, work)

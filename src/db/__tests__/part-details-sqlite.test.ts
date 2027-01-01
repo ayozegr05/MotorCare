@@ -81,12 +81,12 @@ function seedDetail(native: TestDatabase, recordId: number, component: string, w
 }
 
 describe('migration 011 create_maintenance_part_details — real SQLite', () => {
-  it('creates the table and bumps user_version to 12', () => {
+  it('creates the table and bumps user_version to 13', () => {
     const native = open();
     upToVersion10(native);
     applyMigrations(asMigrationDb(native), migrations);
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
     expect(
       native
         .prepare(
@@ -120,16 +120,23 @@ describe('migration 011 create_maintenance_part_details — real SQLite', () => 
     expect(() => seedDetail(native, recordId, 'alternator', work)).not.toThrow();
   });
 
-  it.each(['swap', 'cambio', ''])('rejects unknown work = %p via CHECK', (work) => {
-    const native = open();
-    upToVersion10(native);
-    applyMigrations(asMigrationDb(native), migrations);
-    const recordId = seedVehicleAndRecord(native);
+  it.each(['change,repair', 'change,repair,inspection'])(
+    'stores a multi-work comma-separated list verbatim (%p)',
+    (work) => {
+      const native = open();
+      upToVersion10(native);
+      applyMigrations(asMigrationDb(native), migrations);
+      const recordId = seedVehicleAndRecord(native);
 
-    expect(() => seedDetail(native, recordId, 'alternator', work)).toThrow(
-      /CHECK constraint failed/,
-    );
-  });
+      seedDetail(native, recordId, 'alternator', work);
+
+      expect(
+        native
+          .prepare('SELECT work FROM maintenance_part_details WHERE record_id = ?')
+          .get(recordId)?.work,
+      ).toBe(work);
+    },
+  );
 
   it('stores several component rows per record — the multi-select model', () => {
     const native = open();
@@ -211,7 +218,7 @@ describe('migration 012 rebuild_maintenance_part_details_multi_component — rea
 
     applyMigrations(asMigrationDb(native), migrations.slice(11));
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
     // The pre-rebuild row survived…
     const rows = native
       .prepare('SELECT component, work FROM maintenance_part_details WHERE record_id = ?')
@@ -243,5 +250,36 @@ describe('migration 012 rebuild_maintenance_part_details_multi_component — rea
 
     const rows = native.prepare('SELECT record_id, component FROM maintenance_part_details').all();
     expect(rows).toEqual([{ record_id: recordId, component: 'battery' }]);
+  });
+});
+
+describe('migration 013 rebuild_maintenance_part_details_multi_work — real SQLite', () => {
+  /** Applies migrations 1-12 so the database sits at the pre-migration-13 schema. */
+  function upToVersion12(native: TestDatabase) {
+    applyMigrations(asMigrationDb(native), migrations.slice(0, 12));
+  }
+
+  it('rebuilds the v12 table dropping the single-work CHECK, rows preserved', () => {
+    const native = open();
+    upToVersion12(native);
+    const recordId = seedVehicleAndRecord(native);
+    seedDetail(native, recordId, 'battery', 'change');
+
+    applyMigrations(asMigrationDb(native), migrations.slice(12));
+
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
+    expect(
+      native
+        .prepare('SELECT component, work FROM maintenance_part_details WHERE record_id = ?')
+        .get(recordId),
+    ).toEqual({ component: 'battery', work: 'change' });
+    // A comma-separated work list no longer trips a CHECK — and no CHECK
+    // exists at all now (the value's meaning lives in the app layer).
+    seedDetail(native, recordId, 'cables', 'change,inspection');
+    expect(
+      native
+        .prepare('SELECT COUNT(*) AS n FROM maintenance_part_details WHERE record_id = ?')
+        .get(recordId)?.n,
+    ).toBe(2);
   });
 });

@@ -33,7 +33,6 @@
   "maintenance": {
     "title": "Mantenimiento",
     "newTitle": "Registrar mantenimiento",
-    "editTitle": "Editar mantenimiento",
     "record": "Registro",
     "recordDetail": "Detalle del registro",
     "notFound": "Registro no encontrado",
@@ -246,6 +245,13 @@
       "repair": "Reparación",
       "inspection": "Inspección"
     },
+    "partWorkNames": {
+      "change": "cambio",
+      "repair": "reparación",
+      "inspection": "inspección"
+    },
+    "partRecordListTitle": "{{works}} de {{component}}",
+    "partRecordListTitleNoComponent": "{{works}} de pieza",
     "partTitles": {
       "change": "Cambio de {{component}}",
       "repair": "Reparación de {{component}}",
@@ -270,7 +276,21 @@
     "vehiclePartsTitle": "Otras piezas del vehículo",
     "vehiclePartsSubtitle": "Batería, bujías y otros componentes",
     "partsHistoryTitle": "Historial de piezas",
-    "noPartsRecords": "Sin registros de piezas"
+    "noPartsRecords": "Sin registros de piezas",
+    "workshopSpendTitle": "Gasto en talleres",
+    "workshopSpendThisYear": "Llevas {{amount}} en talleres este {{year}}",
+    "workshopSpendByYear": "Por año",
+    "workshopViewHistory": "Historial",
+    "workshopJobsCount_one": "{{count}} trabajo",
+    "workshopJobsCount_other": "{{count}} trabajos",
+    "workshopJobs_one": "{{count}} trabajo registrado",
+    "workshopJobs_other": "{{count}} trabajos registrados",
+    "workshopHistoryTitle": "Historial de taller",
+    "noWorkshopRecords": "Aún no hay trabajos registrados en talleres.",
+    "noWorkshopRecordsHint": "Marca «En taller» al registrar un mantenimiento para verlo aquí.",
+    "newWorkshopJobTitle": "Registrar trabajo",
+    "registerWorkshopJobTitle": "Registrar trabajo de taller",
+    "workshopNotice": "Este registro aparecerá en el historial de Taller y en {{category}}."
   },
   "vehicles": {
     "vehicle": "Vehículo",

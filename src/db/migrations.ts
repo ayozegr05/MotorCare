@@ -220,6 +220,28 @@ export const migrations: Migration[] = [
       `ALTER TABLE maintenance_part_details_new RENAME TO maintenance_part_details`,
     ],
   },
+  {
+    id: 13,
+    name: 'rebuild_maintenance_part_details_multi_work',
+    statements: [
+      /* A parts record can name several works ("cambio y reparación")
+       * shared by its components — work becomes a comma-separated list
+       * like brakes'/tires' work columns, so the single-value CHECK is
+       * dropped. Rebuild keeps every existing row verbatim (a single
+       * work value is just a one-item list). */
+      `CREATE TABLE maintenance_part_details_new (
+        record_id INTEGER NOT NULL REFERENCES maintenance_records (id)
+          ON DELETE CASCADE,
+        component TEXT NOT NULL,
+        work TEXT,
+        PRIMARY KEY (record_id, component)
+      )`,
+      `INSERT INTO maintenance_part_details_new (record_id, component, work)
+        SELECT record_id, component, work FROM maintenance_part_details`,
+      `DROP TABLE maintenance_part_details`,
+      `ALTER TABLE maintenance_part_details_new RENAME TO maintenance_part_details`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

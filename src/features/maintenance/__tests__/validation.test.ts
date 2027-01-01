@@ -30,7 +30,7 @@ const validForm: MaintenanceFormValues = {
   tireSize: '',
   partComponents: [],
   partCustom: '',
-  partWork: null,
+  partWorks: [],
 };
 
 afterEach(() => {
@@ -110,7 +110,7 @@ describe('validateMaintenanceInput', () => {
         tireSize: '',
         partComponents: [],
         partCustom: '',
-        partWork: null,
+        partWorks: [],
       },
       7,
       'km',
@@ -253,7 +253,7 @@ describe('validateMaintenanceInput', () => {
         category: 'parts',
         atWorkshop: input,
         partComponents: ['battery'],
-        partWork: 'change',
+        partWorks: ['change'],
       },
       7,
       'km',
@@ -297,7 +297,7 @@ describe('validateMaintenanceInput', () => {
         tireSize: '',
         partComponents: [],
         partCustom: '',
-        partWork: null,
+        partWorks: [],
       },
       7,
       'km',
@@ -316,14 +316,14 @@ describe('validateMaintenanceInput', () => {
 
   it('requires the component and the work for parts records', () => {
     const result = validateMaintenanceInput(
-      { ...validForm, category: 'parts', partComponents: [], partWork: null },
+      { ...validForm, category: 'parts', partComponents: [], partWorks: [] },
       7,
       'km',
     );
 
     expect(result).toEqual({
       success: false,
-      errors: { partComponents: 'required', partWork: 'required' },
+      errors: { partComponents: 'required', partWorks: 'required' },
     });
   });
 
@@ -333,7 +333,7 @@ describe('validateMaintenanceInput', () => {
         ...validForm,
         category: 'parts',
         partComponents: ['battery'],
-        partWork: 'change',
+        partWorks: ['change'],
         serviceLocation: 'workshop',
       },
       7,
@@ -341,7 +341,7 @@ describe('validateMaintenanceInput', () => {
     );
 
     if (!result.success) throw new Error('fixture should be valid');
-    expect(result.data.parts).toEqual({ components: ['battery'], work: 'change' });
+    expect(result.data.parts).toEqual({ components: ['battery'], works: ['change'] });
     expect(result.data.serviceLocation).toBe('workshop');
   });
 
@@ -352,7 +352,7 @@ describe('validateMaintenanceInput', () => {
         category: 'parts',
         partCustom: '  Alternador Bosch  ',
         partComponents: [],
-        partWork: 'repair',
+        partWorks: ['repair'],
       },
       7,
       'km',
@@ -364,7 +364,7 @@ describe('validateMaintenanceInput', () => {
 
   it('drops part details for non-parts categories', () => {
     const result = validateMaintenanceInput(
-      { ...validForm, category: 'oil', partComponents: ['battery'], partWork: 'change' },
+      { ...validForm, category: 'oil', partComponents: ['battery'], partWorks: ['change'] },
       7,
       'km',
     );

@@ -166,7 +166,7 @@ describe('MaintenanceForm service location (parts)', () => {
     category: 'parts',
     partComponents: ['battery'],
     partCustom: '',
-    partWork: 'change',
+    partWorks: ['change'],
   };
 
   it('offers only own/workshop chips — no pick persists unknown', async () => {
@@ -181,7 +181,7 @@ describe('MaintenanceForm service location (parts)', () => {
     await submit(renderer);
     const data = onSubmit.mock.calls[0][0];
     expect(data.serviceLocation).toBe('unknown');
-    expect(data.parts).toEqual({ components: ['battery'], work: 'change' });
+    expect(data.parts).toEqual({ components: ['battery'], works: ['change'] });
   });
 
   it('persists workshop after picking "En taller"', async () => {
@@ -250,5 +250,78 @@ describe('MaintenanceForm legacy "inspection" records', () => {
   it('never offers "Inspección" for a new record', async () => {
     const { renderer } = await render({ initial: BASE });
     expect(pressableWithText(renderer, 'Inspección')).toBeUndefined();
+  });
+});
+
+describe('MaintenanceForm workshop quick mode', () => {
+  it('shows the workshop hero + dual-history notice and hides the location chips', async () => {
+    const { renderer } = await render({
+      workshopQuick: true,
+      initial: { ...BASE, category: 'parts', serviceLocation: 'workshop' },
+    });
+
+    // Garage hero instead of the "Datos del registro" section title.
+    expect(
+      renderer.root.findAll((n) => n.children?.[0] === 'Registrar trabajo de taller').length,
+    ).toBeGreaterThan(0);
+    // Dual-history notice names the picked category.
+    expect(
+      renderer.root.findAll(
+        (n) =>
+          n.children?.[0] ===
+          'Este registro aparecerá en el historial de Taller y en Otras piezas.',
+      ).length,
+    ).toBeGreaterThan(0);
+    // The "Dónde se hizo" chips stay hidden — workshop is implied.
+    expect(pressableWithText(renderer, 'Por mi cuenta')).toBeUndefined();
+    expect(pressableWithText(renderer, 'En taller')).toBeUndefined();
+    expect(pressableWithText(renderer, 'Sin indicar')).toBeUndefined();
+  });
+
+  it('stores serviceLocation workshop without a location pick', async () => {
+    const { renderer, onSubmit } = await render({
+      workshopQuick: true,
+      initial: {
+        ...BASE,
+        category: 'parts',
+        serviceLocation: 'workshop',
+        partComponents: ['battery'],
+        partWorks: ['change'],
+      },
+    });
+
+    await submit(renderer);
+
+    const data = onSubmit.mock.calls[0][0];
+    expect(data.serviceLocation).toBe('workshop');
+    expect(data.parts).toEqual({ components: ['battery'], works: ['change'] });
+  });
+
+  it('lets several works be picked for a parts record', async () => {
+    const { renderer, onSubmit } = await render({
+      workshopQuick: true,
+      initial: { ...BASE, category: 'parts', serviceLocation: 'workshop' },
+    });
+
+    press(renderer, 'Batería');
+    press(renderer, 'Cambio');
+    press(renderer, 'Reparación');
+    await submit(renderer);
+
+    expect(onSubmit.mock.calls[0][0].parts).toEqual({
+      components: ['battery'],
+      works: ['change', 'repair'],
+    });
+  });
+
+  it('keeps the full category fields — same as create/edit from the category', async () => {
+    const { renderer } = await render({
+      workshopQuick: true,
+      initial: { ...BASE, category: 'brakes', serviceLocation: 'workshop' },
+    });
+
+    // Brake work chips render — the quick form is the full form.
+    expect(pressableWithText(renderer, 'Pastillas')).toBeDefined();
+    expect(pressableWithText(renderer, 'Discos')).toBeDefined();
   });
 });

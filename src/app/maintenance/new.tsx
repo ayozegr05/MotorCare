@@ -16,7 +16,7 @@ import type { MaintenanceCategory } from '@/features/maintenance/types';
 import { getOilMaintenanceConfig } from '@/features/maintenance/oil-intervals';
 import { createMaintenanceRecord } from '@/features/maintenance/repository';
 import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
-import { formatDistance } from '@/features/vehicles/units';
+import { convertOdometerText, formatDistance } from '@/features/vehicles/units';
 import type { AppLanguage } from '@/i18n';
 import { getDatabase } from '@/db/database';
 
@@ -34,9 +34,10 @@ const LOCKABLE_CATEGORIES = ['oil', 'brakes', 'tires', 'parts'] as const;
 export default function NewMaintenanceScreen() {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
-  const { vehicleId, category } = useLocalSearchParams<{
+  const { vehicleId, category, quick } = useLocalSearchParams<{
     vehicleId?: string;
     category?: string;
+    quick?: string;
   }>();
   const { vehicle, loading, error, refresh } = useMaintenanceRecords(
     vehicleId ? Number(vehicleId) : undefined,
@@ -48,6 +49,10 @@ export default function NewMaintenanceScreen() {
   )
     ? (category as MaintenanceCategory)
     : undefined;
+  /* `quick=workshop` renders the standard form in Taller mode — the same
+   * fields the record's detail/edit offers (no create↔edit divergence),
+   * with serviceLocation fixed to 'workshop' and the location chips hidden. */
+  const workshopQuick = quick === 'workshop';
 
   // Any exit (header arrow, Cancelar, hardware back) with unsaved changes
   // asks first — same discard dialog as the record detail screen.
@@ -78,12 +83,16 @@ export default function NewMaintenanceScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <ScreenHeader
           title={
-            lockedCategory === 'parts' ? t('maintenance.newPartTitle') : t('maintenance.newTitle')
+            workshopQuick
+              ? t('maintenance.newWorkshopJobTitle')
+              : lockedCategory === 'parts'
+                ? t('maintenance.newPartTitle')
+                : t('maintenance.newTitle')
           }
           variant="compact"
           subtitle={
             vehicle
-              ? `${lockedCategory === 'brakes' || lockedCategory === 'tires' || lockedCategory === 'parts' ? `${t(`maintenance.categories.${lockedCategory}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
+              ? `${workshopQuick ? `${t('maintenance.categories.workshop')} · ` : ''}${lockedCategory === 'brakes' || lockedCategory === 'tires' || lockedCategory === 'parts' ? `${t(`maintenance.categories.${lockedCategory}`)} · ` : ''}${vehicle.make} ${vehicle.model} ·`
               : undefined
           }
           subtitleTrailing={
@@ -142,6 +151,28 @@ export default function NewMaintenanceScreen() {
               </ThemedText>
             </Pressable>
           </ThemedView>
+        ) : workshopQuick ? (
+          <MaintenanceForm
+            vehicleId={vehicle.id}
+            distanceUnit={vehicle.preferredDistanceUnit}
+            workshopQuick
+            initial={{
+              serviceLocation: 'workshop',
+              /* The odometer pre-fills with the vehicle's current mileage. */
+              odometer: convertOdometerText(
+                String(vehicle.odometerKm),
+                'km',
+                vehicle.preferredDistanceUnit,
+              ),
+            }}
+            submitLabel={t('common.save')}
+            onCancel={requestExit}
+            onDirtyChange={setFormDirty}
+            onSubmit={(data) => {
+              createMaintenanceRecord(getDatabase(), data);
+              router.back();
+            }}
+          />
         ) : (
           <MaintenanceForm
             vehicleId={vehicle.id}

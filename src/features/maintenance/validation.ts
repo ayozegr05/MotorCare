@@ -88,12 +88,12 @@ export interface MaintenanceFormValues {
    * `partComponents` holds the selected catalog keys plus any custom
    * free-text parts (at least one entry required); `partCustom` is the
    * "Otra pieza" input draft, merged into `partComponents` on submit.
-   * `partWork` is the single main work shared by all components
-   * (required). `serviceLocation` is the visible "Dónde se hizo" chips.
+   * `partWorks` lists the works shared by all components (at least one
+   * required). `serviceLocation` is the visible "Dónde se hizo" chips.
    */
   partComponents: string[];
   partCustom: string;
-  partWork: PartWork | null;
+  partWorks: PartWork[];
 }
 
 export type MaintenanceField = keyof MaintenanceFormValues;
@@ -212,7 +212,8 @@ export function validateMaintenanceInput(
   // categories the fields are hidden and the output carries `parts: null`.
   const isParts = values.category === 'parts';
   let partComponents: string[] = [];
-  let partWork: PartWork | null = null;
+  // Selected works, canonical order — unknown keys are dropped.
+  const partWorks = PART_WORKS.filter((work) => values.partWorks.includes(work));
   if (isParts) {
     // Selected catalog keys + the custom text the user typed — any one of
     // them satisfies the requirement; duplicates collapse on write.
@@ -224,12 +225,8 @@ export function validateMaintenanceInput(
     if (partComponents.length === 0) {
       errors.partComponents = 'required';
     }
-    if (values.partWork === null) {
-      errors.partWork = 'required';
-    } else if (isMember(values.partWork, PART_WORKS)) {
-      partWork = values.partWork;
-    } else {
-      errors.partWork = 'required';
+    if (partWorks.length === 0) {
+      errors.partWorks = 'required';
     }
   }
 
@@ -277,7 +274,7 @@ export function validateMaintenanceInput(
         : null,
       brakes,
       tires,
-      parts: isParts ? { components: partComponents, work: partWork } : null,
+      parts: isParts ? { components: partComponents, works: partWorks } : null,
     },
   };
 }
@@ -326,7 +323,7 @@ export function maintenanceRecordToFormValues(
     partComponents: (record.parts?.components ?? []).filter(isPartComponentKey),
     partCustom:
       (record.parts?.components ?? []).filter((c) => !isPartComponentKey(c)).join(', ') || '',
-    partWork: record.parts?.work ?? null,
+    partWorks: record.parts?.works ?? [],
   };
 }
 

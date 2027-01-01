@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next';
 
-import { partComponentsInlineLabel } from '@/features/maintenance/part-components';
+import { listConjunction, partComponentsInlineLabel } from '@/features/maintenance/part-components';
 import {
   brakeRecordTitleKey,
   tireRecordTitleKey,
   type BrakeWork,
+  type MaintenanceRecord,
   type PartDetails,
   type TireWork,
 } from '@/features/maintenance/types';
@@ -18,13 +19,14 @@ import {
  * back to the generic "Mantenimiento de…".
  */
 
-/** Natural list join: "A", "A y B", "A, B y C" (the conjunction is i18n).
- *  Work names are stored lowercase, so the first one is capitalised. */
-function joinLabels(labels: string[], and: string): string {
+/** Natural list join: "A", "A y B", "A, B y C" (the conjunction is i18n
+ *  and follows the Spanish y→e rule via `listConjunction`). Work names
+ *  are stored lowercase, so the first one is capitalised. */
+function joinLabels(labels: string[], t: TFunction): string {
   const [first, ...rest] = labels;
   const list = first ? [first.charAt(0).toUpperCase() + first.slice(1), ...rest] : [];
   if (list.length <= 1) return list[0] ?? '';
-  return `${list.slice(0, -1).join(', ')} ${and} ${list.at(-1)}`;
+  return `${list.slice(0, -1).join(', ')} ${listConjunction(t, list.at(-1)!)} ${list.at(-1)}`;
 }
 
 export function brakeRecordTitle(work: BrakeWork[] | null | undefined, t: TFunction): string {
@@ -32,7 +34,7 @@ export function brakeRecordTitle(work: BrakeWork[] | null | undefined, t: TFunct
     return t('maintenance.brakeRecordListTitle', {
       works: joinLabels(
         work.map((w) => t(`maintenance.brakeWorkNames.${w}`)),
-        t('common.and'),
+        t,
       ),
     });
   }
@@ -44,7 +46,7 @@ export function tireRecordTitle(work: TireWork[] | null | undefined, t: TFunctio
     return t('maintenance.tireRecordListTitle', {
       works: joinLabels(
         work.map((w) => t(`maintenance.tireWorkNames.${w}`)),
-        t('common.and'),
+        t,
       ),
     });
   }
@@ -52,23 +54,64 @@ export function tireRecordTitle(work: TireWork[] | null | undefined, t: TFunctio
 }
 
 /**
- * Parts record title — "Cambio de batería", "Cambio de bujías y cables".
- * Work + component list compose through per-work keys with a
- * `{{component}}` placeholder so each language orders the pair its own
- * way; a missing half falls back to the component names alone or a
- * generic per-work title; nothing stored at all gives the generic
- * "Registro de pieza". The first letter is capitalised here because
- * work names are stored lowercase.
+ * Parts record title — "Cambio de batería", "Cambio y reparación de
+ * bujías y cables". Work + component list compose through per-work keys
+ * with a `{{component}}` placeholder so each language orders the pair
+ * its own way; several works join in natural list form through the
+ * `*RecordListTitle` keys (same as brakes'/tires' multi-work titles);
+ * a missing half falls back to the component names alone or a generic
+ * per-work title; nothing stored at all gives the generic "Registro de
+ * pieza". The first letter is capitalised here because work names are
+ * stored lowercase.
  */
 export function partRecordTitle(parts: PartDetails | null | undefined, t: TFunction): string {
   const component = partComponentsInlineLabel(parts?.components, t);
+  const works = parts?.works ?? [];
+  const worksLabel = () =>
+    joinLabels(
+      works.map((w) => t(`maintenance.partWorkNames.${w}`)),
+      t,
+    );
   const title =
-    parts?.work && component
-      ? t(`maintenance.partTitles.${parts.work}`, { component })
-      : component
-        ? component
-        : parts?.work
-          ? t(`maintenance.partTitlesNoComponent.${parts.work}`)
-          : t('maintenance.partRecordGeneric');
+    works.length >= 2
+      ? component
+        ? t('maintenance.partRecordListTitle', { works: worksLabel(), component })
+        : t('maintenance.partRecordListTitleNoComponent', { works: worksLabel() })
+      : works.length === 1 && component
+        ? t(`maintenance.partTitles.${works[0]}`, { component })
+        : component
+          ? component
+          : works.length === 1
+            ? t(`maintenance.partTitlesNoComponent.${works[0]}`)
+            : t('maintenance.partRecordGeneric');
   return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+/**
+ * Row title for the Taller history — the same derived titles the category
+ * screens use ("Cambio de aceite", "Cambio de discos"…). A record with no
+ * specialized details at all — e.g. one logged from the Taller quick form,
+ * which stores its "Descripción del trabajo" in `notes` — shows that
+ * description (first line) instead of the generic category name, and only
+ * falls back to the generic when there is no description either.
+ */
+export function workshopRecordTitle(record: MaintenanceRecord, t: TFunction): string {
+  if (!record.oil && !record.brakes && !record.tires && !record.parts) {
+    const description = record.notes?.split('\n', 1)[0].trim();
+    if (description) {
+      return description;
+    }
+  }
+  switch (record.category) {
+    case 'oil':
+      return t('maintenance.sectionOil');
+    case 'brakes':
+      return brakeRecordTitle(record.brakes?.work, t);
+    case 'tires':
+      return tireRecordTitle(record.tires?.work, t);
+    case 'parts':
+      return partRecordTitle(record.parts, t);
+    default:
+      return t(`maintenance.categories.${record.category}`);
+  }
 }
