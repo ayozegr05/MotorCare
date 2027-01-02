@@ -135,6 +135,52 @@ export function saveOilMaintenanceConfig(
   );
 }
 
+/**
+ * Snooze state for the two synced kinds — the ONLY reminder-specific state
+ * oil/levelCheck carry, since the interval itself is this config. The columns
+ * live in the same table but outside `OilMaintenanceConfig` on purpose: the
+ * vehicle's oil card rewrites the whole config object when the user edits
+ * intervals and must not silently clear an active snooze. Null when no
+ * config row exists — without intervals there is no reminder to postpone.
+ */
+export function getOilReminderFlags(
+  db: MaintenanceDatabase,
+  vehicleId: number,
+): {
+  oilPostponedUntil: string | null;
+  levelCheckPostponedUntil: string | null;
+} | null {
+  const row = db.getFirstSync<{
+    oil_postponed_until: string | null;
+    level_check_postponed_until: string | null;
+  }>(
+    `SELECT oil_postponed_until, level_check_postponed_until
+     FROM vehicle_oil_maintenance WHERE vehicle_id = ?`,
+    [vehicleId],
+  );
+  if (!row) {
+    return null;
+  }
+  return {
+    oilPostponedUntil: row.oil_postponed_until,
+    levelCheckPostponedUntil: row.level_check_postponed_until,
+  };
+}
+
+/** Sets or clears a synced reminder's snooze date. No-op without config row. */
+export function setSyncedReminderPostponed(
+  db: MaintenanceDatabase,
+  vehicleId: number,
+  kind: 'oil' | 'levelCheck',
+  until: string | null,
+): void {
+  const column = kind === 'oil' ? 'oil_postponed_until' : 'level_check_postponed_until';
+  db.runSync(`UPDATE vehicle_oil_maintenance SET ${column} = ? WHERE vehicle_id = ?`, [
+    until,
+    vehicleId,
+  ]);
+}
+
 /** Days used internally per month — the UI offers months or days, storage is always days. */
 export const DAYS_PER_MONTH = 30;
 

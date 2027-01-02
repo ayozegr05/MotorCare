@@ -12,6 +12,7 @@ import { initTestI18n } from '@/i18n/test-i18n';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockDismissAll = jest.fn();
 const mockSetActive = jest.fn();
 const mockRefresh = jest.fn();
 
@@ -20,6 +21,7 @@ jest.mock('expo-router', () => ({
   router: {
     push: (...args: unknown[]) => mockPush(...args),
     back: () => mockBack(),
+    dismissAll: () => mockDismissAll(),
     replace: jest.fn(),
   },
   useLocalSearchParams: () => ({ id: '7' }),
@@ -140,6 +142,7 @@ beforeAll(async () => {
 beforeEach(() => {
   mockPush.mockClear();
   mockBack.mockClear();
+  mockDismissAll.mockClear();
   mockCreateVehicle.mockClear();
   mockArchiveVehicle.mockClear();
   mockDbCalls.length = 0;
@@ -457,7 +460,10 @@ describe('EditVehicleScreen', () => {
       confirm?.props.onPress();
     });
     expect(mockArchiveVehicle).toHaveBeenCalledWith(expect.anything(), 7);
-    expect(mockBack).toHaveBeenCalled();
+    // Deleting must land in the garage — a bare back() would resurface the
+    // vehicle detail showing the just-deleted (archived) ghost.
+    expect(mockDismissAll).toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
   });
 
   it('cancel keeps the vehicle — dialog closes without archiving', async () => {

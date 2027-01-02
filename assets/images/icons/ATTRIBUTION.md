@@ -28,6 +28,8 @@ invented.
 | primary/delete.png | pending owner confirmation | TBD | TBD |
 | primary/delete-bold.png | derived from primary/delete.png (alpha dilated ~4px) | TBD | TBD |
 | primary/calendar-bold.png | derived from primary/calendar.png (alpha dilated ~4px) | TBD | TBD |
+| primary/bell-bold.png | derived from primary/bell.png (alpha dilated ~2px) | TBD | TBD |
+| primary/wrench-bold.png | derived from primary/wrench.png (alpha dilated ~2px) | TBD | TBD |
 | primary/oil-drop-bold.png | derived from primary/oil-drop.png (alpha dilated ~4px) | TBD | TBD |
 | primary/oil-bold.png | derived from primary/oil.png (alpha dilated ~4px) | TBD | TBD |
 | primary/coins-bold.png | derived from primary/coins.png (alpha dilated ~4px) | TBD | TBD |

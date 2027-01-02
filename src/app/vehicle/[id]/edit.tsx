@@ -124,7 +124,9 @@ export default function EditVehicleScreen() {
     setConfirming(false);
     try {
       archiveVehicle(getDatabase(), vehicle.id);
-      router.back();
+      /* Land in the garage, not one level up: back() would resurface the
+       * vehicle detail, which would render the just-archived ghost. */
+      router.dismissAll();
     } catch (storageError) {
       console.error('Vehicle archive failed', storageError);
       setArchiveError(t('vehicles.deleteError'));

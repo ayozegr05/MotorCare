@@ -85,8 +85,10 @@ describe('computeOilSchedule', () => {
     expect(schedule({ currentOdometerKm: 58999 }).oilChangeKm.status).toBe('ok');
   });
 
-  it('marks day criteria due when today reaches the target date', () => {
-    expect(schedule({ today: '2027-01-01' }).oilChangeDays.status).toBe('due');
+  it('marks day criteria due only once the target date has passed', () => {
+    // Target date is 2027-01-01: that day it is due TODAY, not yet overdue.
+    expect(schedule({ today: '2027-01-01' }).oilChangeDays.status).toBe('ok');
+    expect(schedule({ today: '2027-01-02' }).oilChangeDays.status).toBe('due');
     expect(schedule({ today: '2027-02-15' }).oilChangeDays.status).toBe('due');
     expect(schedule({ today: '2026-12-31' }).oilChangeDays.status).toBe('ok');
   });

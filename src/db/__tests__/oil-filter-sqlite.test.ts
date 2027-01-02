@@ -172,7 +172,7 @@ describe('migration 006 add_oil_filter_included — real SQLite', () => {
       liters: 4.5,
       oil_filter_included: null,
     });
-    expect(native.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 13 });
+    expect(native.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 18 });
   });
 
   it('a failing migration rolls back and leaves user_version at 5', () => {

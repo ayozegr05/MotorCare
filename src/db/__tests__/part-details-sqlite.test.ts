@@ -81,12 +81,12 @@ function seedDetail(native: TestDatabase, recordId: number, component: string, w
 }
 
 describe('migration 011 create_maintenance_part_details — real SQLite', () => {
-  it('creates the table and bumps user_version to 13', () => {
+  it('creates the table and bumps user_version to the latest migration', () => {
     const native = open();
     upToVersion10(native);
     applyMigrations(asMigrationDb(native), migrations);
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
     expect(
       native
         .prepare(
@@ -218,7 +218,7 @@ describe('migration 012 rebuild_maintenance_part_details_multi_component — rea
 
     applyMigrations(asMigrationDb(native), migrations.slice(11));
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
     // The pre-rebuild row survived…
     const rows = native
       .prepare('SELECT component, work FROM maintenance_part_details WHERE record_id = ?')
@@ -267,7 +267,7 @@ describe('migration 013 rebuild_maintenance_part_details_multi_work — real SQL
 
     applyMigrations(asMigrationDb(native), migrations.slice(12));
 
-    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
+    expect(native.prepare('PRAGMA user_version').get()).toEqual({ user_version: 18 });
     expect(
       native
         .prepare('SELECT component, work FROM maintenance_part_details WHERE record_id = ?')

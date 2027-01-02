@@ -79,7 +79,9 @@ function byDays(
     return { status: 'unknown' };
   }
   const targetDate = addCalendarDays(baselineDate, intervalDays);
-  return { status: today >= targetDate ? 'due' : 'ok', targetDate };
+  /* Strictly past: reaching the target date means it is due TODAY, not
+   * yet overdue — it becomes due from tomorrow on. */
+  return { status: today > targetDate ? 'due' : 'ok', targetDate };
 }
 
 export function computeOilSchedule({

@@ -242,6 +242,164 @@ export const migrations: Migration[] = [
       `ALTER TABLE maintenance_part_details_new RENAME TO maintenance_part_details`,
     ],
   },
+  {
+    id: 14,
+    name: 'create_reminders',
+    statements: [
+      /* Manual recurring reminders ("Correa de distribución cada 5 años").
+       * Oil/levelCheck reminders need no rows: they ARE the vehicle's oil
+       * maintenance config surfaced as reminders — the two active flags
+       * below are the only reminder-specific state they carry. Kilometres
+       * are canonical like every odometer in the app. */
+      `CREATE TABLE reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        notes TEXT,
+        cadence_value INTEGER NOT NULL CHECK (cadence_value > 0),
+        cadence_unit TEXT NOT NULL CHECK (cadence_unit IN ('months', 'years')),
+        last_done_at TEXT,
+        last_done_km REAL,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX reminders_vehicle_idx ON reminders (vehicle_id)`,
+      `ALTER TABLE vehicle_oil_maintenance
+        ADD COLUMN oil_reminder_active INTEGER NOT NULL DEFAULT 1`,
+      `ALTER TABLE vehicle_oil_maintenance
+        ADD COLUMN level_check_reminder_active INTEGER NOT NULL DEFAULT 1`,
+    ],
+  },
+  {
+    id: 15,
+    name: 'reminders_link_and_postpone',
+    statements: [
+      /* Registering a maintenance from a manual reminder links the physical
+       * record — the sheet's "Último mantenimiento" row then navigates to it
+       * and the cadence computes from real data. SET NULL: deleting the
+       * record never deletes the reminder, it just falls back to the
+       * user-entered last-done date. */
+      `ALTER TABLE reminders
+        ADD COLUMN last_record_id INTEGER REFERENCES maintenance_records (id)
+          ON DELETE SET NULL`,
+      /* Postponing stores the calendar date the reminder snoozes until —
+       * pure display logic: the row reads "Pospuesto · fecha" and turns
+       * overdue again once the date passes. Push notifications are a
+       * separate phase and read this same column. */
+      `ALTER TABLE reminders
+        ADD COLUMN postponed_until TEXT`,
+      /* Synced kinds snooze too — same column treatment, keyed per vehicle
+       * since oil/levelCheck carry no rows of their own. */
+      `ALTER TABLE vehicle_oil_maintenance
+        ADD COLUMN oil_postponed_until TEXT`,
+      `ALTER TABLE vehicle_oil_maintenance
+        ADD COLUMN level_check_postponed_until TEXT`,
+    ],
+  },
+  {
+    id: 16,
+    name: 'reminders_baseline_origin',
+    statements: [
+      /* "Empezar a contar desde hoy" stores its start point in the existing
+       * last_done_at/last_done_km columns — same cadence math — but those
+       * columns already held legacy user-entered dates, and the two must
+       * never read the same: a start-now date is NOT a maintenance claim.
+       * This flag disambiguates; NULL means the row is legacy or linked
+       * (both derivable from the data itself). */
+      `ALTER TABLE reminders
+        ADD COLUMN baseline_origin TEXT
+        CHECK (baseline_origin IS NULL OR baseline_origin = 'started_now')`,
+    ],
+  },
+  {
+    id: 17,
+    name: 'reminders_explicit_none',
+    statements: [
+      /* "Sin mantenimiento anterior" is an explicit user decision that must
+       * survive re-opening the form — otherwise a later matching record
+       * would auto-link against the user's will. SQLite cannot widen a
+       * CHECK constraint in place, so the table is rebuilt: same schema,
+       * same data, plus 'none' as an allowed origin. NULL keeps meaning
+       * "no explicit decision" (legacy rows and unresolved reminders both
+       * derive from the data itself). Nothing references this table, so
+       * the drop/rename cycle is safe. */
+      `CREATE TABLE reminders_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        notes TEXT,
+        cadence_value INTEGER NOT NULL CHECK (cadence_value > 0),
+        cadence_unit TEXT NOT NULL CHECK (cadence_unit IN ('months', 'years')),
+        last_done_at TEXT,
+        last_done_km REAL,
+        active INTEGER NOT NULL DEFAULT 1,
+        last_record_id INTEGER REFERENCES maintenance_records (id) ON DELETE SET NULL,
+        postponed_until TEXT,
+        baseline_origin TEXT CHECK (
+          baseline_origin IS NULL OR baseline_origin IN ('started_now', 'none')
+        ),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      `INSERT INTO reminders_new (
+        id, vehicle_id, title, notes, cadence_value, cadence_unit,
+        last_done_at, last_done_km, active, last_record_id, postponed_until,
+        baseline_origin, created_at, updated_at
+      )
+      SELECT
+        id, vehicle_id, title, notes, cadence_value, cadence_unit,
+        last_done_at, last_done_km, active, last_record_id, postponed_until,
+        baseline_origin, created_at, updated_at
+      FROM reminders`,
+      `DROP TABLE reminders`,
+      `ALTER TABLE reminders_new RENAME TO reminders`,
+      `CREATE INDEX reminders_vehicle_idx ON reminders (vehicle_id)`,
+    ],
+  },
+  {
+    id: 18,
+    name: 'reminders_weekly_cadence',
+    statements: [
+      /* Manual reminders gain WEEKS as a cadence unit ("arrancar la moto
+       * cada semana" — vehicles that sit unused need attention on a weekly
+       * rhythm, and days would force mental arithmetic). SQLite cannot
+       * widen a CHECK in place, so the table is rebuilt: same schema, same
+       * data, plus 'weeks' as an allowed unit. Same safe drop/rename cycle
+       * as migration 17. */
+      `CREATE TABLE reminders_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        notes TEXT,
+        cadence_value INTEGER NOT NULL CHECK (cadence_value > 0),
+        cadence_unit TEXT NOT NULL CHECK (cadence_unit IN ('weeks', 'months', 'years')),
+        last_done_at TEXT,
+        last_done_km REAL,
+        active INTEGER NOT NULL DEFAULT 1,
+        last_record_id INTEGER REFERENCES maintenance_records (id) ON DELETE SET NULL,
+        postponed_until TEXT,
+        baseline_origin TEXT CHECK (
+          baseline_origin IS NULL OR baseline_origin IN ('started_now', 'none')
+        ),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      `INSERT INTO reminders_new (
+        id, vehicle_id, title, notes, cadence_value, cadence_unit,
+        last_done_at, last_done_km, active, last_record_id, postponed_until,
+        baseline_origin, created_at, updated_at
+      )
+      SELECT
+        id, vehicle_id, title, notes, cadence_value, cadence_unit,
+        last_done_at, last_done_km, active, last_record_id, postponed_until,
+        baseline_origin, created_at, updated_at
+      FROM reminders`,
+      `DROP TABLE reminders`,
+      `ALTER TABLE reminders_new RENAME TO reminders`,
+      `CREATE INDEX reminders_vehicle_idx ON reminders (vehicle_id)`,
+    ],
+  },
 ];
 
 export function currentSchemaVersion(db: MigrationDatabase): number {

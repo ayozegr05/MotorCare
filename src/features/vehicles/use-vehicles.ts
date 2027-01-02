@@ -92,7 +92,10 @@ export function useVehicle(id: number) {
   const refresh = useCallback(async () => {
     try {
       const db = getDatabase();
-      const vehicle = getVehicleById(db, id);
+      const stored = getVehicleById(db, id);
+      /* Archived vehicles are treated as missing: archiving is a soft delete
+       * with no restore path, so no screen may surface them as live. */
+      const vehicle = stored !== null && stored.archivedAt === null ? stored : null;
       const activeVehicleIds = await resolveActiveVehicleIds(db);
       setState({
         vehicle,

@@ -43,6 +43,25 @@ export function PlusIcon({ size = 24, color = MotorColors.surface }: SecondaryGl
   );
 }
 
+/** Close (X) — dismiss sheets and modals. */
+export function CloseIcon({ size = 22, color = MotorColors.textSecondary }: SecondaryGlyphProps) {
+  const line = Math.max(2, Math.round(size / 10));
+  const bar = Math.round(size * 0.62);
+  const barStyle = {
+    position: 'absolute' as const,
+    width: bar,
+    height: line,
+    borderRadius: line / 2,
+    backgroundColor: color,
+  };
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[barStyle, { transform: [{ rotate: '45deg' }] }]} />
+      <View style={[barStyle, { transform: [{ rotate: '-45deg' }] }]} />
+    </View>
+  );
+}
+
 /** Archive box — secondary vehicle action. */
 export function ArchiveIcon({ size = 20, color = MotorColors.textSecondary }: SecondaryGlyphProps) {
   const line = Math.max(1.5, Math.round(size / 11));

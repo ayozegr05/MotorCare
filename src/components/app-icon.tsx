@@ -32,12 +32,18 @@ const SOURCES = {
   tires: require('../../assets/images/icons/primary/tires.png'),
   /** Top-down car — "Ubicación de los neumáticos" label icon. */
   carTop: require('../../assets/images/icons/primary/car-top.png'),
+  /** Front-view car — shared asset with VehicleIcon, used as a field icon. */
+  carFront: require('../../assets/images/vehicles/vehicle-car-petroleum.png'),
   /** Ruler — "Medida" (tire size) label icon. */
   ruler: require('../../assets/images/icons/primary/ruler.png'),
   /** Wrench — maintenance navigation and generic maintenance. */
   wrench: require('../../assets/images/icons/primary/wrench.png'),
+  /** Slightly thickened wrench (~2px alpha dilation) — form field icons. */
+  wrenchBold: require('../../assets/images/icons/primary/wrench-bold.png'),
   /** Bell — reminders navigation and reminders screen. */
   bell: require('../../assets/images/icons/primary/bell.png'),
+  /** Slightly thickened bell (~2px alpha dilation) — form field icons. */
+  bellBold: require('../../assets/images/icons/primary/bell-bold.png'),
   /** Eye — "Ver vehículo" menu action. */
   eye: require('../../assets/images/icons/primary/eye.png'),
   /** Swap arrows — "Cambiar vehículo" menu action. */

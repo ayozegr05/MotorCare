@@ -22,6 +22,20 @@ choice is left open; remove it once resolved.
 
 ## Deferred work
 
+- **Edit-mode reminder-to-record auto-link**: deliberately not implemented
+  (owner decision, 2025-12-30). The designed flow — registering the
+  maintenance from the reminder's own sheet — auto-links already; the
+  residual gap (registering through the maintenance section directly, then
+  editing a `started_now` reminder) is recoverable with one tap in the
+  picker. Revisit only if real usage shows registration habitually happens
+  outside the sheet; the parked design was a visible one-tap suggestion in
+  the edit form, never silent overwriting of an explicit baseline choice.
+- **Usage-rate estimation for km-based reminders**: km intervals are
+  informational only today — the app never knows the live odometer. The
+  proper fix (projecting due dates from the owner's own reading history) is
+  specced in `docs/KM-ESTIMATION-REMINDERS.md`; implement before or alongside
+  Phase 3 push notifications.
+
 - **Vehicle photo picker**: `photo_uri` exists in the schema (nullable) but
   Phase 1 ships no picker — it needs `expo-image-picker`, runtime permissions
   and asset handling. Scoped for a later phase.

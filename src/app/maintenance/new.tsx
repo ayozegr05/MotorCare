@@ -15,6 +15,7 @@ import { MaintenanceForm } from '@/features/maintenance/maintenance-form';
 import type { MaintenanceCategory } from '@/features/maintenance/types';
 import { getOilMaintenanceConfig } from '@/features/maintenance/oil-intervals';
 import { createMaintenanceRecord } from '@/features/maintenance/repository';
+import { linkManualReminderToRecord } from '@/features/reminders/repository';
 import { useMaintenanceRecords } from '@/features/maintenance/use-maintenance';
 import { convertOdometerText, formatDistance } from '@/features/vehicles/units';
 import type { AppLanguage } from '@/i18n';
@@ -34,11 +35,22 @@ const LOCKABLE_CATEGORIES = ['oil', 'brakes', 'tires', 'parts'] as const;
 export default function NewMaintenanceScreen() {
   const { t, i18n } = useTranslation();
   const language = (i18n.resolvedLanguage ?? i18n.language) as AppLanguage;
-  const { vehicleId, category, quick } = useLocalSearchParams<{
+  const { vehicleId, category, quick, reminderId } = useLocalSearchParams<{
     vehicleId?: string;
     category?: string;
     quick?: string;
+    reminderId?: string;
   }>();
+  /* Registering through a manual reminder links the new record to it — the
+   * reminder's cadence recomputes from real data and its sheet row gains
+   * the navigation chevron. Synced kinds need no link: their baseline IS
+   * the latest oil record already. */
+  const linkReminder = (createdId: number) => {
+    const manualId = Number(reminderId ?? 0);
+    if (manualId > 0) {
+      linkManualReminderToRecord(getDatabase(), manualId, createdId);
+    }
+  };
   const { vehicle, loading, error, refresh } = useMaintenanceRecords(
     vehicleId ? Number(vehicleId) : undefined,
   );
@@ -169,7 +181,8 @@ export default function NewMaintenanceScreen() {
             onCancel={requestExit}
             onDirtyChange={setFormDirty}
             onSubmit={(data) => {
-              createMaintenanceRecord(getDatabase(), data);
+              const created = createMaintenanceRecord(getDatabase(), data);
+              linkReminder(created.id);
               router.back();
             }}
           />
@@ -188,7 +201,8 @@ export default function NewMaintenanceScreen() {
             onCancel={requestExit}
             onDirtyChange={setFormDirty}
             onSubmit={(data) => {
-              createMaintenanceRecord(getDatabase(), data);
+              const created = createMaintenanceRecord(getDatabase(), data);
+              linkReminder(created.id);
               router.back();
             }}
           />
